@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "ws": "^8.18.3",
-    "onvif": "^1.1.0"
+    "onvif": "^1.1.0",
+    "tp-link-tapo-connect": "^2.0.15"
   }
 }
