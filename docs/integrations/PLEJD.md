@@ -17,7 +17,7 @@ The intended flow is:
 5. Persist meaningful state changes using the existing shared measurement/history storage conventions.
 6. Expose status and inventory through read-only local API routes.
 
-The first foundation commit only adds the data mapper and error types. Network access is deliberately not implemented until the authentication and gateway message flow have been reviewed.
+The first implementation stage now includes a read-only Parse cloud client, local inventory monitor and two GET endpoints. The gateway WebSocket and live state are still separate future work.
 
 ## Data and privacy rules
 
@@ -36,12 +36,31 @@ Reference: https://github.com/8408323/ha-plejd
 
 The upstream project declares the MIT License. Any substantial copied code must retain its copyright and license notice. This Overwatch foundation currently contains an independent mapper and error types, not copied protocol implementation.
 
+## Local configuration and endpoints
+
+Add the following to the private root `.env` file (never commit or share it):
+
+```dotenv
+PLEJD_USERNAME=your-plejd-account-email
+PLEJD_PASSWORD=your-plejd-account-password
+# Required only when the account has more than one installation:
+PLEJD_SITE_ID=
+```
+
+- `GET /api/plejd/status` reports whether credentials are configured and the latest successful inventory status.
+- `GET /api/plejd/devices` performs a fresh cloud login and inventory read. It does not control devices.
+- If exactly one installation exists it is selected automatically. If multiple exist, set `PLEJD_SITE_ID`; no arbitrary default is chosen.
+- The Parse session token and raw `getSiteById` response are kept inside the server-side request flow. Only the normalized inventory is returned.
+- Inventory refresh is on demand; no background polling is enabled yet.
+
 ## Verification status
 
 - [x] Folder and module boundary defined.
-- [x] Pure mapper tests authored.
-- [ ] Run tests locally on the user's Windows checkout.
-- [ ] Implement cloud authentication.
-- [ ] Implement GWY-01 WebSocket subscription.
-- [ ] Verify inventory and live state against the Plejd app.
+- [x] Mapper updated for actual cloud inventory structure.
+- [x] Read-only cloud login and site inventory client implemented.
+- [x] Local monitor and GET endpoints implemented.
+- [x] Unit tests authored for mapper, cloud client and monitor.
+- [ ] Run the complete Plejd test folder locally.
+- [ ] Verify inventory against the user's live Plejd account.
+- [ ] Implement GWY-01 WebSocket subscription and validate live state.
 - [ ] Add SQLite history and UI.
