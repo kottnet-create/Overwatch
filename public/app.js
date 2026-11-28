@@ -311,7 +311,7 @@ function cameraPanel(camera,large=false){const el=document.createElement('articl
 async function refreshCameras(){try{const response=await fetch('./api/cameras',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const result=await response.json(),items=Array.isArray(result.cameras)?result.cameras:[];for(const [id,large] of [['camera-home-grid',false],['camera-page-grid',true]]){const host=$(id);if(host)host.replaceChildren(...items.map(c=>cameraPanel(c,large)));}}catch(error){for(const id of ['camera-home-grid','camera-page-grid']){const host=$(id);if(host){const p=document.createElement('p');p.className='note';p.textContent='Camera status unavailable: '+error.message;host.replaceChildren(p);}}}}
 function drawGroheDailyChart(id,rows){
  const host=$(id);if(!host)return;host.replaceChildren();
- const data=Array.isArray(rows)?rows.filter(row=>/^\\d{4}-\\d{2}-\\d{2}$/.test(row.date)&&Number.isFinite(Number(row.waterconsumption))):[];
+ const data=Array.isArray(rows)?rows.filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row.date)&&Number.isFinite(Number(row.waterconsumption))):[];
  if(!data.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Ingen daglig vattenhistorik tillgänglig ännu.';host.append(empty);return;}
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 220');svg.setAttribute('role','img');svg.setAttribute('aria-label','Daglig vattenförbrukning i liter');
  const values=data.map(row=>Number(row.waterconsumption)),max=Math.max(1,...values),base=174,barWidth=Math.min(64,520/data.length);
