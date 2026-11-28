@@ -84,3 +84,5 @@
 .grohe-water-history{margin-top:18px}
 @media(max-width:1000px){.water-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.grohe-device-grid{grid-template-columns:1fr}.water-heading-actions{align-items:flex-end;flex-direction:column}.water-summary-grid strong{font-size:23px}}
+
+.grohe-inventory{margin-top:18px}
