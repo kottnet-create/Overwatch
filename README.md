@@ -96,7 +96,7 @@ The history API is local-only: `/api/myuplink/history?hours=24` (up to 720 hours
 
 ## GROHE Sense / Sense Guard monitoring
 
-The private server-side GROHE adapter is read-only. After connecting the account with the local GROHE login tool, the server discovers Sense Guard and Sense devices and records supported measurements in the shared `data/overwatch.sqlite` database. Collection runs at startup and every five minutes; measurement timestamps from GROHE are preserved and unchanged source readings are not inserted repeatedly. History retention is 30 days.
+The private server-side GROHE adapter is read-only. Configure `GROHE_USERNAME` and `GROHE_PASSWORD` in your private `.env`, then connect with `node --env-file-if-exists=.env .\\tools\\grohe-connect.mjs`. The server discovers Sense Guard and Sense devices and records supported measurements in the shared `data/overwatch.sqlite` database. Collection runs at startup and every five minutes; measurement timestamps from GROHE are preserved and unchanged source readings are not inserted repeatedly. History retention is 30 days.
 
 Local API endpoints:
 - `/api/grohe/status`
