@@ -64,3 +64,13 @@ A fresh sample can still contain stale values if an adapter supplied them incorr
 `server.mjs` binds only to `127.0.0.1` and allows only local Host headers. It is intended for the same computer running the dashboard. It deliberately does not expose unauthenticated home readings to your LAN or the internet. A phone, TV or another computer cannot use that loopback address to reach the recorder.
 
 Deploying on a NAS or allowing other screens to read it requires a separately designed, authenticated network service. Keep the collector private and expose only the minimum read-only data. The video’s installed TV app and restricted access arrangement are outside this starter’s scope.
+
+
+## GROHE water overview and summary
+
+- The read-only GROHE summary endpoint is `GET /api/grohe/summary`.
+- Daily water consumption is read from the active, connected Sense Guard's aggregated withdrawal data (`data.withdrawals[].date` and `waterconsumption`), using the Europe/Stockholm calendar day.
+- The summary exposes today's total, the latest locally stored Guard/Sense readings, and up to seven daily totals for the overview chart.
+- GROHE history queries use the provider measurement timestamp (`source_at`) for their requested time window and include only currently connected, available devices. Disconnected duplicate registrations remain visible in the device inventory but are excluded from current history and summary.
+- The shared measurement store keeps receipt-time filtering as the default for other providers; GROHE opts into source-time filtering explicitly.
+- All endpoints remain read-only. No valve commands or GROHE write routes are exposed.
