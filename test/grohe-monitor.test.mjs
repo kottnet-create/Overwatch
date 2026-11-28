@@ -22,6 +22,7 @@ function fixture(){
       data_latest:{measurement:id==='private-sense-id'
         ?{battery:100,humidity:54,temperature:21.5,timestamp:measurementAt}
         :{flowrate:1.2,pressure:2.1,temperature_guard:18.4,timestamp:measurementAt}},
+      withdrawals:id==='private-guard-id'?{waterconsumption:2.5,maxflowrate:8.1,starttime:measurementAt,stoptime:measurementAt}:null,
       notifications:id==='private-sense-id'?[{category:20,type:92,timestamp:measurementAt,is_read:false}]:[],
     }),
     getApplianceStatus:async()=>[{type:'connection',value:1},{type:'battery',value:100}],
@@ -55,9 +56,12 @@ test('GROHE refresh stores normalized measurements and returns safe device metad
   assert.equal(serialized.includes('private-guard-id'),false);
 
   const history=monitor.getHistory(24);
-  assert.equal(history.count,6);
+  assert.equal(history.count,8);
   assert.ok(history.samples.some(row=>row.parameterId==='humidity'&&row.value===54&&row.unit==='%'));
   assert.ok(history.samples.some(row=>row.parameterId==='flowrate'&&row.value===1.2&&row.unit==='L/min'));
+  assert.ok(history.samples.some(row=>row.parameterId==='withdrawal.waterconsumption'&&row.value===2.5&&row.unit==='L'));
+  await monitor.refresh();
+  assert.equal(monitor.getHistory(24).count,8,'unchanged provider timestamps are not stored repeatedly');
   assert.equal(history.samples[0].sourceAt,measurementAt);
 });
 
