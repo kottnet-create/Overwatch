@@ -26,7 +26,7 @@ export async function loginPlejd({username,password,fetchImpl=fetch,timeoutMs=DE
 export async function listPlejdSites(token,{fetchImpl=fetch,timeoutMs=DEFAULT_TIMEOUT_MS}={}) {
  const result=resultOf(await post('functions/getSiteList',{}, {sessionToken:token,fetchImpl,timeoutMs}));
  if(!Array.isArray(result))throw new PlejdCloudError('Plejd site list was not a valid list.');
- return result.filter(s=>s&&typeof s.siteId==='string').map(s=>({id:s.siteId,name:typeof s.title==='string'?s.title:'Plejd-installation'}));
+ return result.map(s=>{const site=s?.site&&typeof s.site==='object'?s.site:s;return {id:typeof site?.siteId==='string'?site.siteId:null,name:typeof site?.title==='string'?site.title:'Plejd-installation'};}).filter(site=>site.id);
 }
 export async function getPlejdSite(token,siteId,{fetchImpl=fetch,timeoutMs=DEFAULT_TIMEOUT_MS}={}) {
  if(typeof siteId!=='string'||!siteId)throw new PlejdCloudError('A Plejd site ID is required.');
