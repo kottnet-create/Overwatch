@@ -38,6 +38,20 @@ Your adapter should:
 - Write its output atomically (temporary file then rename).
 - Keep device addresses, IDs, tokens and credentials outside `public/`.
 
+## GROHE Sense / Sense Guard
+
+GROHE is connected directly by the private server-side adapter. The integration is read-only:
+
+- `grohe.mjs` handles authentication and GET-only device requests. Tokens are stored locally in `data/grohe-auth.json`; never commit or share this file, `.env`, tokens or cookies.
+- `grohe-monitor.mjs` discovers locations, rooms and appliances from the account. It recognizes appliance type 103 as Sense Guard and type 101 as Sense, but does not hard-code account-specific device IDs.
+- The server refreshes GROHE data at startup and every five minutes. The latest measurements are stored in the shared `data/overwatch.sqlite` database with the provider timestamp and Overwatch receipt timestamp. Retention is 30 days.
+- Repeated polling of an unchanged provider timestamp is not written as a new measurement. This is important for Sense, which may report less frequently than the Guard.
+- Device identifiers are hashed before they are stored or returned by the monitoring API. Serial numbers, installer details, addresses and command objects are not exposed.
+- The current measurement mapping is Guard flow rate (L/min), pressure (bar), system temperature (°C), latest withdrawal (L and L/min), and Sense temperature (°C), humidity (%) and battery (%). GROHE's API does not provide unit labels with these numeric fields; the mapping follows the device field definitions and must be checked against the GROHE app when validating readings.
+- The local read-only endpoints are `/api/grohe/status`, `/api/grohe/devices` and `/api/grohe/history?hours=24` (maximum 720 hours).
+
+No valve, command, configuration or firmware operations are exposed. Do not add POST, PUT, PATCH or DELETE requests to GROHE. A device can remain registered while its measurement timestamp is stale; show data freshness separately from account registration and API connectivity.
+
 ## Recorder operation
 
 Start `collector.mjs` with the input file your adapter produces. It checks the file every 30 seconds, validates it, and adds only samples newer than the last saved sample. It preserves original measurement times and refuses a source-label change to prevent accidental mixing. Archive the old history before switching sources. It does not backfill older out-of-order samples into an existing history.
