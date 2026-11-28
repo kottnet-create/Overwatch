@@ -103,7 +103,7 @@ test('GROHE stale source timestamps are preserved rather than refreshed to poll 
   const f=fixture();
   const monitors=[];
   t.after(()=>{for(const item of monitors.reverse())item.close();fs.rmSync(f.root,{recursive:true,force:true});});
-  const old='2026-06-14T00:00:00.000Z';
+  const old='2026-11-01T00:00:00.000Z';
   const grohe={...f.grohe,getDetails:async()=>({data_latest:{measurement:{
     battery:100,humidity:40,temperature:20,timestamp:old,
   }}})};
