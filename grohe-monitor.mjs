@@ -22,7 +22,7 @@ function stockholmDayStart(value){
   const noonUtc=Date.UTC(year,month-1,day,12);
   const zoneName=new Intl.DateTimeFormat('en',{timeZone:HISTORY_TIME_ZONE,timeZoneName:'shortOffset'})
     .formatToParts(new Date(noonUtc)).find(part=>part.type==='timeZoneName')?.value||'GMT+0';
-  const match=zoneName.match(/GMT([+-])(\\d{1,2})(?::(\\d{2}))?/);
+  const match=zoneName.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
   const offsetMinutes=match?(Number(match[2])*60+Number(match[3]||0))*(match[1]==='-'?-1:1):0;
   return Date.UTC(year,month-1,day)-offsetMinutes*60*1000;
 }
@@ -136,7 +136,7 @@ export function createGroheMonitor({
                   const withdrawals=Array.isArray(aggregate?.data?.withdrawals)?aggregate.data.withdrawals:[];
                   for(const item of withdrawals){
                     const date=typeof item?.date==='string'?item.date.slice(0,10):'';
-                    if(/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&validMeasurement(item.waterconsumption)){
+                    if(/^\d{4}-\d{2}-\d{2}$/.test(date)&&validMeasurement(item.waterconsumption)){
                       nextDailyWater.push({date,waterconsumption:item.waterconsumption});
                     }
                   }
