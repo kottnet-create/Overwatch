@@ -499,7 +499,7 @@ Work is being developed on the dedicated branch `feature/grohe-water-monitoring`
 Implemented in this branch:
 - Added `grohe-monitor.mjs`, which discovers locations, rooms and appliances dynamically through the existing authenticated GROHE client.
 - Appliance type 103 is classified as Sense Guard and type 101 as Sense. Account-specific device IDs are hashed before persistence and API output.
-- Added read-only local endpoints: `GET /api/grohe/status`, `GET /api/grohe/devices`, and `GET /api/grohe/history?hours=24` (maximum 720 hours).
+- Added read-only local endpoints: `GET /api/grohe/status`, `GET /api/grohe/devices`, and `GET /api/grohe/history?hours=24` (maximum 720 hours). GROHE is included in `GET /api/status` with independent connection and data-freshness assessment.
 - Server-side collection runs at startup and every five minutes when the server is started in its normal auto-collect mode.
 - Current numeric measurements are stored in the shared SQLite database with the original GROHE measurement timestamp and a separate Overwatch receipt timestamp. Repeated polls with an unchanged source timestamp are skipped.
 - Current mapping: Guard flow rate, pressure, system temperature and latest withdrawal; Sense temperature, humidity and battery. Unit labels are normalized for the dashboard/history API.
@@ -508,6 +508,7 @@ Implemented in this branch:
 
 Tests added:
 - `test/grohe-monitor.test.mjs`: device discovery, identifier redaction, measurement persistence, withdrawal mapping, stale timestamp preservation, deduplication and unconfigured behavior.
+- `grohe-quality.mjs` and `test/grohe-quality.test.mjs`: provider connectivity is assessed separately from reading freshness; Guard uses a 30-minute threshold and Sense uses 48 hours.
 - `test/grohe-server.test.mjs`: read-only routes and rejection of write methods.
 
 Verification still required on the user's Windows checkout:
