@@ -391,7 +391,7 @@ async function refreshGrohe(force=false){
  })();
  try{return await groheRefreshPromise;}finally{groheRefreshPromise=null;}
 }
-const tapoNumber=n=>Number.isFinite(Number(n))?new Intl.NumberFormat('sv-SE',{maximumFractionDigits:2}).format(Number(n)):'—';
+const tapoNumber=n=>n!==null&&n!==undefined&&n!==''&&Number.isFinite(Number(n))?new Intl.NumberFormat('sv-SE',{maximumFractionDigits:2}).format(Number(n)):'—';
 function renderTapoPage(){
  const host=$('tapo-device-grid');if(!host)return;
  const devices=Array.isArray(tapoSummary?.devices)?tapoSummary.devices:tapoDevices;
