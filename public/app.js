@@ -378,7 +378,7 @@ async function refreshGrohe(force=false){
    if(summaryResponse.ok)groheSummary=await summaryResponse.json();
    if(historyResponse.ok){const history=await historyResponse.json();groheHistory=Array.isArray(history.samples)?history.samples:[];}
   }catch(error){
-   groheStatus={connected:false,lastError:error.message};groheSummary=groheSummary||null;
+   groheLastRefreshAt=Date.now();groheStatus={connected:false,lastError:error.message};groheSummary=groheSummary||null;
   }
   renderWaterOverview();if(view==='grohe')renderGrohePage();
  })();
