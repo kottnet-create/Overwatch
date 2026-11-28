@@ -125,7 +125,9 @@ export function createPlejdGatewayClient({
           publishStatus();
         }
       });
+      let handshakeRejected=false;
       ws.on('unexpected-response',(request,response)=>{
+        handshakeRejected=true;
         const chunks=[];
         let size=0;
         response.on('data',chunk=>{
@@ -148,8 +150,10 @@ export function createPlejdGatewayClient({
         response.resume?.();
       });
       ws.on('error',error=>{
-
-        if(socket===ws)status={...status,lastError:String(error?.message||'Plejd gateway WebSocket error.')};
+        // ws emits a generic error when terminate() is called after an HTTP
+        // handshake rejection. Preserve the more useful HTTP diagnostic.
+        if(socket===ws&&!handshakeRejected)
+          status={...status,lastError:String(error?.message||'Plejd gateway WebSocket error.')};
       });
       ws.on('close',()=>{if(socket===ws)disconnect();});
     }catch(error){
