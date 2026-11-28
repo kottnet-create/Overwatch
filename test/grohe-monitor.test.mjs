@@ -91,6 +91,8 @@ test('GROHE stale source timestamps are preserved rather than refreshed to poll 
   t.after(()=>monitor.close());
 
   await monitor.refresh();
+  const sense=monitor.getDevices().find(device=>device.kind==='sense');
+  assert.equal(sense.dataFreshness,'stale');
   const history=monitor.getHistory(720);
   assert.equal(history.count,3);
   assert.ok(history.samples.every(row=>row.sourceAt===old));
