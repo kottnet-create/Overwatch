@@ -52,6 +52,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
    }
   }
   if(route==='/api/grohe/status'&&req.method==='GET')return send(200,JSON.stringify(groheMonitor.getStatus()),'application/json');
+  if(route==='/api/grohe/summary'&&req.method==='GET')return send(200,JSON.stringify(groheMonitor.getSummary?.()||{source:'GROHE',readOnly:true}), 'application/json');
   if(route==='/api/grohe/devices'&&req.method==='GET'){
    const result=await groheMonitor.refresh();
    return send(200,JSON.stringify({status:groheMonitor.getStatus(),devices:groheMonitor.getDevices(),updated:Boolean(result.updated)}),'application/json');
