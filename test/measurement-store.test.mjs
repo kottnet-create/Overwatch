@@ -237,3 +237,22 @@ test('retention is enforced when the database opens, even before a new provider 
     fs.rmSync(temp.directory, {recursive: true, force: true});
   }
 });
+
+
+test('history can filter by provider timestamp instead of poll receipt time', () => {
+  const temp = temporaryDatabase();
+  const now = Date.parse('2026-11-28T12:00:00.000Z');
+  const store = createMeasurementStore({dbPath: temp.dbPath, now: () => now});
+  try {
+    store.recordBatch({
+      source: 'GROHE',
+      deviceId: 'guard-1',
+      measurements: [measurement({sourceAt: '2024-10-16T13:40:16.000Z'})],
+    });
+    assert.equal(store.getHistory({source: 'GROHE', hours: 24, timeBasis: 'receivedAt'}).count, 1);
+    assert.equal(store.getHistory({source: 'GROHE', hours: 24, timeBasis: 'sourceAt'}).count, 0);
+  } finally {
+    store.close();
+    fs.rmSync(temp.directory, {recursive: true, force: true});
+  }
+});
