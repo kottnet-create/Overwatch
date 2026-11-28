@@ -80,7 +80,7 @@ export function createTapoMonitor({
         const state=states.get(definition.id);
         try{
           const device=await connectDevice(definition.ip);
-          const [info,usage]=await Promise.all([device.getDeviceInfo(),device.getEnergyUsage()]);
+          // Keep requests sequential: the library shares a local KLAP session per device.\n          const info=await device.getDeviceInfo();\n          const usage=await device.getEnergyUsage();
           const measurements=energyMeasurements(usage).map(item=>({...item,sourceAt:receivedAt}));
           if(measurements.length){
             getStore().recordBatch({
