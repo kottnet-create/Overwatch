@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
     "record": "node collector.mjs --input examples/current-reading.json",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test",
     "package": "node tools/package.mjs"
   },
   "dependencies": {
