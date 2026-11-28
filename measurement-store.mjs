@@ -99,12 +99,13 @@ export function createMeasurementStore({
     return Number(pruneStatement.run(cutoff).changes || 0);
   }
 
-  function getHistory({source, hours = 24, deviceId, parameterId, limit = 20000} = {}) {
+  function getHistory({source, hours = 24, deviceId, parameterId, timeBasis = 'receivedAt', limit = 20000} = {}) {
     assertOpen();
     const boundedHours = Math.max(1, Math.min(MAX_QUERY_HOURS, Number(hours) || 24));
     const boundedLimit = Math.max(1, Math.min(100000, Math.trunc(Number(limit) || 20000)));
     const since = new Date(now() - boundedHours * 3600000).toISOString();
-    const clauses = ['received_at >= ?'];
+    const timeColumn = timeBasis === 'sourceAt' ? 'source_at' : 'received_at';
+    const clauses = [timeColumn + ' >= ?'];
     const params = [since];
     if (source) { clauses.push('source = ?'); params.push(safeText(source, 'source', 80)); }
     if (deviceId) { clauses.push('device_id = ?'); params.push(safeText(deviceId, 'deviceId', 200)); }
@@ -113,7 +114,7 @@ export function createMeasurementStore({
     const sql = 'SELECT source, system_id AS systemId, device_id AS deviceId, ' +
       'parameter_id AS parameterId, parameter_name AS parameterName, value, unit, ' +
       'source_at AS sourceAt, received_at AS receivedAt FROM measurements WHERE ' +
-      clauses.join(' AND ') + ' ORDER BY received_at ASC, source ASC, device_id ASC, parameter_id ASC LIMIT ?';
+      clauses.join(' AND ') + ' ORDER BY ' + timeColumn + ' ASC, source ASC, device_id ASC, parameter_id ASC LIMIT ?';
     const rows = db.prepare(sql).all(...params);
     return {hours: boundedHours, retentionDays, count: rows.length, samples: rows};
   }
