@@ -9,7 +9,7 @@ const METRICS={
   103:{
     flowrate:{name:'Vattenflöde',unit:'L/min'},
     pressure:{name:'Vattentryck',unit:'bar'},
-    temperature_guard:{name:'Temperatur i Guard',unit:'°C'},
+    temperature_guard:{name:'Systemtemperatur i Guard',unit:'°C'},
   },
   101:{
     battery:{name:'Batteri',unit:'%'},
@@ -47,9 +47,16 @@ export function createGroheMonitor({
   let lastSuccessAt=null;
   let lastError=null;
   let refreshing=null;
+  let lastRecordedSourceAt=null;
 
   function getStore(){
-    if(!store)store=createMeasurementStore({dbPath,now,retentionDays:30});
+    if(!store){
+      store=createMeasurementStore({dbPath,now,retentionDays:30});
+      lastRecordedSourceAt=new Map();
+      for(const row of store.getLatest({source:SOURCE,limit:5000})){
+        lastRecordedSourceAt.set(row.deviceId+'\\u001f'+row.parameterId,row.sourceAt);
+      }
+    }
     return store;
   }
 
@@ -120,8 +127,29 @@ export function createGroheMonitor({
                   sourceAt:latestAt,
                 });
               }
+              const withdrawal=details?.data_latest?.withdrawals;
+              const withdrawalAt=withdrawal?.stoptime||withdrawal?.starttime;
+              if(type===103&&withdrawalAt&&typeof withdrawalAt==='string'){
+                if(validMeasurement(withdrawal.waterconsumption))measurements.push({
+                  parameterId:'withdrawal.waterconsumption',
+                  parameterName:'Senaste vattenuttag',
+                  value:withdrawal.waterconsumption,
+                  unit:'L',
+                  sourceAt:withdrawalAt,
+                });
+                if(validMeasurement(withdrawal.maxflowrate))measurements.push({
+                  parameterId:'withdrawal.maxflowrate',
+                  parameterName:'Maxflöde vid senaste vattenuttag',
+                  value:withdrawal.maxflowrate,
+                  unit:'L/min',
+                  sourceAt:withdrawalAt,
+                });
+              }
               if(measurements.length){
-                batches.push({deviceId:key,measurements,systemId:''});
+                const freshMeasurements=measurements.filter(item=>
+                  lastRecordedSourceAt?.get(key+'\\u001f'+item.parameterId)!==item.sourceAt
+                );
+                if(freshMeasurements.length)batches.push({deviceId:key,measurements:freshMeasurements,systemId:''});
               }
             }
           }
@@ -129,8 +157,12 @@ export function createGroheMonitor({
 
         if(batches.length){
           const receivedAt=new Date(now()).toISOString();
+          const measurementStore=getStore();
           for(const batch of batches){
-            getStore().recordBatch({...batch,source:SOURCE,receivedAt});
+            measurementStore.recordBatch({...batch,source:SOURCE,receivedAt});
+            for(const item of batch.measurements){
+              lastRecordedSourceAt.set(batch.deviceId+'\\u001f'+item.parameterId,item.sourceAt);
+            }
           }
         }
         devices=nextDevices;
