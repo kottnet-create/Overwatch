@@ -26,7 +26,15 @@ export async function loginPlejd({username,password,fetchImpl=fetch,timeoutMs=DE
 export async function listPlejdSites(token,{fetchImpl=fetch,timeoutMs=DEFAULT_TIMEOUT_MS}={}) {
  const result=resultOf(await post('functions/getSiteList',{}, {sessionToken:token,fetchImpl,timeoutMs}));
  if(!Array.isArray(result))throw new PlejdCloudError('Plejd site list was not a valid list.');
- return result.map(s=>{const site=s?.site&&typeof s.site==='object'?s.site:s;return {id:typeof site?.siteId==='string'?site.siteId:null,name:typeof site?.title==='string'?site.title:'Plejd-installation'};}).filter(site=>site.id);
+ const sites=result.map(s=>{const site=s?.site&&typeof s.site==='object'?s.site:s;return {id:typeof site?.siteId==='string'?site.siteId:null,name:typeof site?.title==='string'?site.title:'Plejd-installation'};}).filter(site=>site.id);
+ if(!sites.length){
+  const first=result[0];
+  const shape=Array.isArray(result)
+   ? `array(count=${result.length}; firstKeys=${first&&typeof first==='object'?Object.keys(first).sort().join(',')||'none':'none'}; siteKeys=${first?.site&&typeof first.site==='object'?Object.keys(first.site).sort().join(','):'none'})`
+   : `type=${result===null?'null':typeof result}`;
+  throw new PlejdCloudError(`Plejd returned no usable installations. Safe response shape: ${shape}.`);
+ }
+ return sites;
 }
 export async function getPlejdSite(token,siteId,{fetchImpl=fetch,timeoutMs=DEFAULT_TIMEOUT_MS}={}) {
  if(typeof siteId!=='string'||!siteId)throw new PlejdCloudError('A Plejd site ID is required.');
