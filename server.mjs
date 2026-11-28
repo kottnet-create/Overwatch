@@ -131,7 +131,8 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
  retentionTimer=setInterval(()=>{try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
  retentionTimer.unref?.();
  if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();collectGrohe();groheTimer=setInterval(collectGrohe,5*60*1000);groheTimer.unref?.();collectTapo();tapoTimer=setInterval(collectTapo,60*1000);tapoTimer.unref?.();}
- server.on('close',()=>{unsubscribeTibber();for(const client of tibberClients)client.end();tibberClients.clear();if(collectTimer)clearInterval(collectTimer);if(groheTimer)clearInterval(groheTimer);if(tapoTimer)clearInterval(tapoTimer);if(retentionTimer)clearInterval(retentionTimer);tibberMonitor.close();myUplink.close();nibeHistory.close();groheMonitor.close();tapoMonitor.close();});
+ server.on('listening',()=>{plejdMonitor.start?.();});
+ server.on('close',()=>{plejdMonitor.close?.();unsubscribeTibber();for(const client of tibberClients)client.end();tibberClients.clear();if(collectTimer)clearInterval(collectTimer);if(groheTimer)clearInterval(groheTimer);if(tapoTimer)clearInterval(tapoTimer);if(retentionTimer)clearInterval(retentionTimer);tibberMonitor.close();myUplink.close();nibeHistory.close();groheMonitor.close();tapoMonitor.close();});
  return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
