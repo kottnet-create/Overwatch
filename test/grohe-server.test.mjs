@@ -8,6 +8,7 @@ function makeServer(){
     getStatus:()=>({provider:'GROHE',configured:true,connected:true,readOnly:true,deviceCount:2}),
     getDevices:()=>[{key:'safe-key',name:'Mina Guard',room:'Källare',kind:'guard'}],
     getHistory:hours=>({source:'GROHE',hours,retentionDays:30,count:1,samples:[]}),
+    getSummary:()=>({source:'GROHE',readOnly:true,waterTodayLiters:12.5}),
     close(){},
   };
   const tibberMonitor={getStatus:()=>({configured:false}),getHistory:()=>({}),getPrices:()=>({}),close(){}};
@@ -36,6 +37,12 @@ test('GROHE read-only endpoints expose status, discovered devices and bounded hi
     const historyBody=await history.json();
     assert.equal(history.status,200);
     assert.equal(historyBody.hours,48);
+
+    const summary=await fetch(base+'/api/grohe/summary');
+    const summaryBody=await summary.json();
+    assert.equal(summary.status,200);
+    assert.equal(summaryBody.readOnly,true);
+    assert.equal(summaryBody.waterTodayLiters,12.5);
   }finally{
     await new Promise(resolve=>server.close(resolve));
   }
