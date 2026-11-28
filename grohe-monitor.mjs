@@ -287,10 +287,12 @@ export function createGroheMonitor({
   }
 
   function getSummary(){
-    const activeGuards=devices.filter(device=>device.kind==='guard'&&device.available&&
+    const connectedGuards=devices.filter(device=>device.kind==='guard'&&device.available&&
       Number(device.status?.connection)===1);
-    const activeSenses=devices.filter(device=>device.kind==='sense'&&device.available&&
+    const connectedSenses=devices.filter(device=>device.kind==='sense'&&device.available&&
       Number(device.status?.connection)===1);
+    const activeGuards=connectedGuards.filter(device=>device.dataFreshness==='fresh');
+    const activeSenses=connectedSenses.filter(device=>device.dataFreshness==='fresh');
     const latestRows=store?store.getLatest({source:SOURCE,limit:5000}):[];
     const guardKeys=new Set(activeGuards.map(device=>device.key));
     const senseKeys=new Set(activeSenses.map(device=>device.key));
@@ -326,8 +328,8 @@ export function createGroheMonitor({
       senseTemperature:latestValue(senseKeysSet,'temperature'),
       senseHumidity:latestValue(senseKeysSet,'humidity'),
       senseBattery:latestValue(senseKeysSet,'battery'),
-      guardConnected:activeGuards.length>0,
-      senseConnected:activeSenses.length>0,
+      guardConnected:connectedGuards.length>0,
+      senseConnected:connectedSenses.length>0,
     };
   }
 
