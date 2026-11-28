@@ -12,6 +12,7 @@ import {findNibePointCandidates} from './nibe-point-diagnostics.mjs';
 import {assessTibberSource} from './tibber-quality.mjs';
 import {assessNibeSource} from './nibe-quality.mjs';
 import {assessNordPoolSource} from './nordpool-quality.mjs';
+import {assessGroheSource} from './grohe-quality.mjs';
 import {getPublicCameras} from './cameras.mjs';
 import {getCameraPtzStatus,getCameraPtzDiagnostics,listCameraPresets,moveCamera,stopCamera,saveCameraPreset,gotoCameraPreset,deleteCameraPreset} from './camera-ptz.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
@@ -40,7 +41,8 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
     const sources=[
      assessTibberSource(tibberMonitor.getStatus()),
      assessNibeSource({accountStatus,latestMeasurements:nibeHistory.getLatest()}),
-     assessNordPoolSource(nordPoolPrices.getStatus())
+     assessNordPoolSource(nordPoolPrices.getStatus()),
+     assessGroheSource({groheStatus:groheMonitor.getStatus(),devices:groheMonitor.getDevices(),historySamples:groheMonitor.getHistory(24).samples})
     ];
     const counts={usable:sources.filter(source=>source.usable).length,attention:sources.filter(source=>!source.usable).length,total:sources.length};
     return send(200,JSON.stringify({generatedAt:new Date().toISOString(),summary:counts,sources}),'application/json');
