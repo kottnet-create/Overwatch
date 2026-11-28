@@ -63,13 +63,12 @@ export function createGroheMonitor({
   async function refresh(){
     if(refreshing)return refreshing;
     refreshing=(async()=>{
-      const auth=grohe.status();
-      if(!auth.connected){
-        lastError=auth.configured?'GROHE is not connected.':'GROHE is not configured.';
-        return {updated:false,reason:lastError};
-      }
-
       try{
+        const auth=grohe.status();
+        if(!auth.connected){
+          lastError=auth.configured?'GROHE is not connected.':'GROHE is not configured.';
+          return {updated:false,reason:lastError};
+        }
         const dashboard=await grohe.getDashboard();
         const nextDevices=[];
         const batches=[];
