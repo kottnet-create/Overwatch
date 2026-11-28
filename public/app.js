@@ -276,6 +276,9 @@ function renderConnectionStatus(){
  const target=$('connection-tibber-status'),detail=$('connection-tibber-detail');
  if(target){const live=Boolean(tibberLive&&tibberLive.latest);target.className='tibber-state'+(live?' online':' offline');target.textContent=live?'CONNECTED · LIVE':'NOT CONNECTED';}
  if(detail)detail.textContent=$('tibber-detail')?.textContent||'Waiting for Tibber status.';
+ const tapoTarget=$('connection-tapo-status'),tapoDetail=$('connection-tapo-detail');
+ if(tapoTarget){const count=tapoStatus?.connectedCount??0,total=tapoStatus?.deviceCount??2;const connected=Boolean(tapoStatus?.connected);tapoTarget.className='tibber-state'+(connected?' online':' offline');tapoTarget.textContent=connected?'CONNECTED':'CONNECTED '+count+'/'+total;}
+ if(tapoDetail)tapoDetail.textContent=tapoStatus?.lastError||tapoDevices.map(device=>device.name+': '+(device.connected?'ansluten':'frånkopplad')).join(' · ')||'Väntar på lokal status från Tapo-uttagen.';
 }
 async function ptzRequest(path,body={},method='POST'){
  const response=await fetch('./api/cameras/garage/ptz/'+path,{method,headers:{'Content-Type':'application/json'},body:method==='GET'?undefined:JSON.stringify(body),cache:'no-store'});
@@ -429,7 +432,7 @@ async function refreshTapo(force=false){
    if(summaryResponse.ok)tapoSummary=await summaryResponse.json();
    if(historyResponse.ok){const history=await historyResponse.json();tapoHistory=Array.isArray(history.samples)?history.samples:[];}
   }catch(error){tapoLastRefreshAt=Date.now();tapoStatus={connected:false,lastError:error.message};}
-  renderTapoPage();
+  renderTapoPage();renderConnectionStatus();
  })();
  try{return await tapoRefreshPromise;}finally{tapoRefreshPromise=null;}
 }
