@@ -155,7 +155,7 @@ export function createTapoMonitor({
       source:SOURCE,readOnly:true,
       devices:DEVICES.map(device=>{
         const state=states.get(device.id);
-        const get=parameterId=>byKey.get(device.id+'\\u001f'+parameterId)?.value??null;
+        const get=parameterId=>state.connected?(byKey.get(device.id+'\\u001f'+parameterId)?.value??null):null;
         return {id:device.id,name:device.name,ip:device.ip,model:device.model,connected:state.connected,
           deviceOn:state.deviceOn,overheated:state.overheated,currentPowerW:get('current_power'),
           todayEnergyKwh:get('today_energy'),monthEnergyKwh:get('month_energy'),
