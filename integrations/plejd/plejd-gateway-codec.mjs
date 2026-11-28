@@ -91,8 +91,8 @@ export function decodePlejdGatewayFrame(input) {
     };
   }
 
-  // 0x00C8 read reply: [output index, state, level low, level high].
-  if (command === 0x00c8 && data.length >= 4) {
+  // 0x00C8 read reply: [output index, state, level].
+  if (command === 0x00c8 && data.length >= 3) {
     return {
       type: 'outputState',
       state: {address: data[0], on: data[2] > 0 || data[1] !== 0, level: data[2]},
