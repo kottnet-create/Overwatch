@@ -119,7 +119,8 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
  });
  let collectTimer=null,groheTimer=null,tapoTimer=null,retentionTimer=null,collecting=false,collectingGrohe=false,collectingTapo=false;
  const collectNibe=async()=>{if(collecting)return;collecting=true;try{const payload=await myUplink.fetchPointData();nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}finally{collecting=false;}};
- const collectGrohe=async()=>{if(collectingGrohe)return;collectingGrohe=true;try{await groheMonitor.refresh();}catch(error){console.error('GROHE history collection failed:',error.message);}finally{collectingGrohe=false;}};\n const collectTapo=async()=>{if(collectingTapo)return;collectingTapo=true;try{await tapoMonitor.refresh();}catch(error){console.error('Tapo history collection failed:',error.message);}finally{collectingTapo=false;}};
+ const collectGrohe=async()=>{if(collectingGrohe)return;collectingGrohe=true;try{await groheMonitor.refresh();}catch(error){console.error('GROHE history collection failed:',error.message);}finally{collectingGrohe=false;}};
+  const collectTapo=async()=>{if(collectingTapo)return;collectingTapo=true;try{await tapoMonitor.refresh();}catch(error){console.error('Tapo history collection failed:',error.message);}finally{collectingTapo=false;}};
  // Retention cleanup runs independently of provider polling, including during outages.
  retentionTimer=setInterval(()=>{try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
  retentionTimer.unref?.();
