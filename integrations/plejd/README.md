@@ -4,17 +4,31 @@ This directory owns the Plejd provider adapter. Keep Plejd code, tests and diagn
 
 ## Current stage
 
-- Foundation mapper and typed integration errors.
-- Read-only data contract.
-- No login, network connection, WebSocket subscription, polling or device control is enabled yet.
+- Read-only Plejd Cloud login and site inventory.
+- Read-only local endpoints: `/api/plejd/status` and `/api/plejd/devices`.
+- Inventory is refreshed on demand by `GET /api/plejd/devices`; no background polling is enabled.
+- No gateway WebSocket, live state, SQLite history or device control is enabled yet.
 
-## Planned stages
+## Local configuration
 
-1. Read-only Plejd cloud login and site inventory.
-2. GWY-01 cloud WebSocket status subscription.
-3. Normalized live state and connection health.
-4. SQLite history for validated state changes.
-5. Connections status and a dedicated dashboard view.
+Add these values to the private root `.env` file:
+
+```dotenv
+PLEJD_USERNAME=your-plejd-account-email
+PLEJD_PASSWORD=your-plejd-account-password
+# Only needed if your Plejd account contains more than one installation:
+PLEJD_SITE_ID=
+```
+
+Never send credentials or the contents of `.env` in chat, screenshots or GitHub.
+
+## Read-only flow
+
+1. The server authenticates against Plejd's Parse cloud API.
+2. It lists installations and uses the only installation when exactly one exists.
+3. If multiple installations exist, set `PLEJD_SITE_ID`; the adapter will not choose one arbitrarily.
+4. It fetches the selected site's inventory and maps room/device/gateway metadata.
+5. The session token and raw site response remain server-side and are not returned by the API.
 
 ## Security
 
