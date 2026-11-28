@@ -5,6 +5,7 @@ import {createMeasurementStore} from './measurement-store.mjs';
 
 const SOURCE='GROHE';
 const MAX_HISTORY_HOURS=24*30;
+const FRESHNESS_MAX_AGE={103:30*60*1000,101:48*60*60*1000};
 const METRICS={
   103:{
     flowrate:{name:'Vattenflöde',unit:'L/min'},
@@ -93,6 +94,11 @@ export function createGroheMonitor({
               const measurement=details?.data_latest?.measurement??null;
               const type=Number(appliance.type);
               const latestAt=typeof measurement?.timestamp==='string'?measurement.timestamp:null;
+              const parsedMeasurementAt=latestAt?Date.parse(latestAt):NaN;
+              const measurementAgeMs=Number.isFinite(parsedMeasurementAt)?now()-parsedMeasurementAt:null;
+              const dataFreshness=measurementAgeMs===null?'missing'
+                :measurementAgeMs < -30000?'invalid'
+                :measurementAgeMs > (FRESHNESS_MAX_AGE[type]??30*60*1000)?'stale':'fresh';
               const notificationList=Array.isArray(details?.notifications)?details.notifications:[];
               nextDevices.push({
                 key,
@@ -101,8 +107,8 @@ export function createGroheMonitor({
                 type,
                 kind:type===103?'guard':type===101?'sense':'unknown',
                 lastMeasurementAt:latestAt,
-                measurementAgeMs:latestAt&&Number.isFinite(Date.parse(latestAt))
-                  ?Math.max(0,now()-Date.parse(latestAt)):null,
+                measurementAgeMs:measurementAgeMs===null?null:Math.max(0,measurementAgeMs),
+                dataFreshness,
                 status:asStatusMap(status),
                 notifications:notificationList.map(item=>({
                   category:item.category??null,
