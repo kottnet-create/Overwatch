@@ -6,6 +6,26 @@ import {createMeasurementStore} from './measurement-store.mjs';
 const SOURCE='GROHE';
 const MAX_HISTORY_HOURS=24*30;
 const FRESHNESS_MAX_AGE={103:30*60*1000,101:48*60*60*1000};
+const HISTORY_TIME_ZONE='Europe/Stockholm';
+
+function stockholmDateKey(value){
+  const parts=new Intl.DateTimeFormat('en-CA',{
+    timeZone:HISTORY_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit',
+  }).formatToParts(new Date(value));
+  const get=type=>parts.find(part=>part.type===type)?.value;
+  return get('year')+'-'+get('month')+'-'+get('day');
+}
+
+function stockholmDayStart(value){
+  const key=stockholmDateKey(value);
+  const [year,month,day]=key.split('-').map(Number);
+  const noonUtc=Date.UTC(year,month-1,day,12);
+  const zoneName=new Intl.DateTimeFormat('en',{timeZone:HISTORY_TIME_ZONE,timeZoneName:'shortOffset'})
+    .formatToParts(new Date(noonUtc)).find(part=>part.type==='timeZoneName')?.value||'GMT+0';
+  const match=zoneName.match(/GMT([+-])(\\d{1,2})(?::(\\d{2}))?/);
+  const offsetMinutes=match?(Number(match[2])*60+Number(match[3]||0))*(match[1]==='-'?-1:1):0;
+  return Date.UTC(year,month-1,day)-offsetMinutes*60*1000;
+}
 const METRICS={
   103:{
     flowrate:{name:'Vattenflöde',unit:'L/min'},
@@ -49,6 +69,9 @@ export function createGroheMonitor({
   let lastError=null;
   let refreshing=null;
   let lastRecordedSourceAt=null;
+  let dailyWater=[];
+  let dailyWaterAvailable=false;
+  let dailyWaterError=null;
 
   function getStore(){
     if(!store){
@@ -73,6 +96,8 @@ export function createGroheMonitor({
         const dashboard=await grohe.getDashboard();
         const nextDevices=[];
         const batches=[];
+        const nextDailyWater=[];
+        let dailyWaterFetched=false;
         for(const location of dashboard.locations||[]){
           const rooms=await grohe.getRooms(location.id);
           for(const room of rooms||[]){
@@ -100,6 +125,27 @@ export function createGroheMonitor({
                 :measurementAgeMs < -30000?'invalid'
                 :measurementAgeMs > (FRESHNESS_MAX_AGE[type]??30*60*1000)?'stale':'fresh';
               const notificationList=Array.isArray(details?.notifications)?details.notifications:[];
+              if(type===103&&status.some(item=>item?.type==='connection'&&Number(item.value)===1)&&
+                typeof grohe.getAggregatedData==='function'){
+                try{
+                  const todayStart=stockholmDayStart(now());
+                  const from=new Date(todayStart-6*86400000);
+                  const aggregate=await grohe.getAggregatedData(location.id,room.id,id,{
+                    from,to:new Date(now()),groupBy:'day',
+                  });
+                  const withdrawals=Array.isArray(aggregate?.data?.withdrawals)?aggregate.data.withdrawals:[];
+                  for(const item of withdrawals){
+                    const date=typeof item?.date==='string'?item.date.slice(0,10):'';
+                    if(/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&validMeasurement(item.waterconsumption)){
+                      nextDailyWater.push({date,waterconsumption:item.waterconsumption});
+                    }
+                  }
+                  dailyWaterFetched=true;
+                  dailyWaterError=null;
+                }catch{
+                  dailyWaterError='GROHE daily water history is temporarily unavailable.';
+                }
+              }
               nextDevices.push({
                 key,
                 name:String(appliance.name||'GROHE-enhet'),
@@ -172,6 +218,15 @@ export function createGroheMonitor({
           }
         }
         devices=nextDevices;
+        if(dailyWaterFetched){
+          const totals=new Map();
+          for(const item of nextDailyWater)totals.set(item.date,(totals.get(item.date)||0)+item.waterconsumption);
+          const today=stockholmDateKey(now());
+          if(!totals.has(today))totals.set(today,0);
+          dailyWater=[...totals].map(([date,waterconsumption])=>({date,waterconsumption}))
+            .sort((a,b)=>a.date.localeCompare(b.date));
+          dailyWaterAvailable=true;
+        }
         lastSuccessAt=new Date(now()).toISOString();
         lastError=nextDevices.some(device=>!device.available)
           ?'Some GROHE device details could not be loaded.':null;
@@ -207,14 +262,18 @@ export function createGroheMonitor({
   function getHistory(hours=24){
     const boundedHours=Math.max(1,Math.min(MAX_HISTORY_HOURS,Number(hours)||24));
     if(!store)return {source:SOURCE,hours:boundedHours,retentionDays:30,count:0,samples:[]};
-    const result=store.getHistory({source:SOURCE,hours:boundedHours,limit:100000});
+    const activeKeys=new Set(devices
+      .filter(device=>device.available&&Number(device.status?.connection)===1)
+      .map(device=>device.key));
+    const result=store.getHistory({source:SOURCE,hours:boundedHours,timeBasis:'sourceAt',limit:100000});
     const names=new Map(devices.map(device=>[device.key,device.name]));
+    const samples=result.samples.filter(row=>activeKeys.has(row.deviceId));
     return {
       source:SOURCE,
       hours:boundedHours,
       retentionDays:30,
-      count:result.count,
-      samples:result.samples.map(row=>({
+      count:samples.length,
+      samples:samples.map(row=>({
         deviceKey:row.deviceId,
         deviceName:names.get(row.deviceId)||'GROHE-enhet',
         parameterId:row.parameterId,
@@ -227,10 +286,55 @@ export function createGroheMonitor({
     };
   }
 
+  function getSummary(){
+    const activeGuards=devices.filter(device=>device.kind==='guard'&&device.available&&
+      Number(device.status?.connection)===1);
+    const activeSenses=devices.filter(device=>device.kind==='sense'&&device.available&&
+      Number(device.status?.connection)===1);
+    const latestRows=store?store.getLatest({source:SOURCE,limit:5000}):[];
+    const guardKeys=new Set(activeGuards.map(device=>device.key));
+    const senseKeys=new Set(activeSenses.map(device=>device.key));
+    const latestByPoint=new Map();
+    for(const row of latestRows){
+      if(!guardKeys.has(row.deviceId)&&!senseKeys.has(row.deviceId))continue;
+      const key=row.deviceId+'\\u001f'+row.parameterId;
+      const previous=latestByPoint.get(key);
+      if(!previous||Date.parse(row.sourceAt)>=Date.parse(previous.sourceAt))latestByPoint.set(key,row);
+    }
+    const latestValue=(keys,parameterId)=>{
+      const rows=[...latestByPoint.values()].filter(row=>keys.has(row.deviceId)&&row.parameterId===parameterId);
+      rows.sort((a,b)=>Date.parse(b.sourceAt)-Date.parse(a.sourceAt));
+      return rows[0]?.value??null;
+    };
+    const guardKeysSet=new Set(activeGuards.map(device=>device.key));
+    const senseKeysSet=new Set(activeSenses.map(device=>device.key));
+    const today=stockholmDateKey(now());
+    const todayEntry=dailyWater.find(item=>item.date===today);
+    return {
+      source:SOURCE,
+      readOnly:true,
+      timeZone:HISTORY_TIME_ZONE,
+      today,
+      waterTodayLiters:dailyWaterAvailable?(todayEntry?.waterconsumption??0):null,
+      dailyWater:dailyWater.slice(-7),
+      dailyWaterAvailable,
+      dailyWaterError,
+      currentFlowrate:latestValue(guardKeysSet,'flowrate'),
+      pressure:latestValue(guardKeysSet,'pressure'),
+      latestWithdrawalLiters:latestValue(guardKeysSet,'withdrawal.waterconsumption'),
+      maxWithdrawalFlowrate:latestValue(guardKeysSet,'withdrawal.maxflowrate'),
+      senseTemperature:latestValue(senseKeysSet,'temperature'),
+      senseHumidity:latestValue(senseKeysSet,'humidity'),
+      senseBattery:latestValue(senseKeysSet,'battery'),
+      guardConnected:activeGuards.length>0,
+      senseConnected:activeSenses.length>0,
+    };
+  }
+
   function close(){
     if(store){store.close();store=null;}
     grohe.close?.();
   }
 
-  return {refresh,getStatus,getDevices,getHistory,close};
+  return {refresh,getStatus,getDevices,getHistory,getSummary,close};
 }
