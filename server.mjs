@@ -62,6 +62,16 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
    const requestedHours=Number(new URL(req.url,'http://localhost').searchParams.get('hours')||24);
    return send(200,JSON.stringify(groheMonitor.getHistory(Number.isFinite(requestedHours)?requestedHours:24)),'application/json');
   }
+  if(route==='/api/tapo/status'&&req.method==='GET')return send(200,JSON.stringify(tapoMonitor.getStatus()),'application/json');
+  if(route==='/api/tapo/summary'&&req.method==='GET')return send(200,JSON.stringify(tapoMonitor.getSummary()),'application/json');
+  if(route==='/api/tapo/devices'&&req.method==='GET'){
+   const result=await tapoMonitor.refresh();
+   return send(200,JSON.stringify({status:tapoMonitor.getStatus(),devices:tapoMonitor.getDevices(),updated:Boolean(result.updated)}),'application/json');
+  }
+  if(route==='/api/tapo/history'&&req.method==='GET'){
+   const requestedHours=Number(new URL(req.url,'http://localhost').searchParams.get('hours')||24);
+   return send(200,JSON.stringify(tapoMonitor.getHistory(Number.isFinite(requestedHours)?requestedHours:24)),'application/json');
+  }
   if(route==='/api/cameras')return send(200,JSON.stringify({cameras:getPublicCameras()}),'application/json');
   if(route==='/api/cameras/garage/ptz/status'&&req.method==='GET')return send(200,JSON.stringify(getCameraPtzStatus()),'application/json');
   if(route==='/api/cameras/garage/ptz/diagnostics'&&req.method==='GET'){try{return send(200,JSON.stringify(await getCameraPtzDiagnostics()),'application/json');}catch(error){console.error('ONVIF PTZ diagnostics failed:',error);return send(503,JSON.stringify({error:error.message}),'application/json');}}
