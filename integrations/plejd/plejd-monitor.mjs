@@ -31,7 +31,7 @@ export function createPlejdMonitor({env=process.env,fetchImpl=fetch,WebSocketImp
         username:env.PLEJD_USERNAME,password:env.PLEJD_PASSWORD,siteId:env.PLEJD_SITE_ID,
         fetchImpl,mapSite:mapPlejdSite,
       });
-      inventory=gatewayContext.inventory;
+      inventory=mergeLiveStates(gatewayContext.inventory);
       if(!gatewayContext.gatewayAvailable)throw new Error('No usable Plejd GWY-01 remote gateway resource set was found.');
       return {
         sessionToken:gatewayContext.sessionToken,
