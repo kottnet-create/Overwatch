@@ -129,7 +129,7 @@ export function createGroheMonitor({
                 typeof grohe.getAggregatedData==='function'){
                 try{
                   const todayStart=stockholmDayStart(now());
-                  const from=new Date(todayStart-6*86400000);
+                  const from=new Date(stockholmDayStart(now()-6*86400000));
                   const aggregate=await grohe.getAggregatedData(location.id,room.id,id,{
                     from,to:new Date(now()),groupBy:'day',
                   });
