@@ -8,7 +8,7 @@ class FakeWebSocket extends EventEmitter {
   constructor(url,options){super();this.url=url;this.options=options;this.readyState=0;this.sent=[];FakeWebSocket.latest=this;}
   send(value){this.sent.push(JSON.parse(value));}
   close(){this.readyState=3;this.emit('close',1000,'closed');}
-  terminate(){this.readyState=3;this.emit('close',1006,'terminated');}
+  terminate(){this.readyState=3;this.emit('error',new Error('WebSocket was closed before the connection was established'));this.emit('close',1006,'terminated');}
   open(){this.readyState=1;this.emit('open');}
   message(inner,topic='control.out'){
     const data=Buffer.from(JSON.stringify(inner)).toString('base64');
@@ -74,5 +74,6 @@ test('captures safe details from a rejected WebSocket handshake',async()=>{
   assert.match(error,/invalid resource/);
   assert.match(error,/request-123/);
   assert.doesNotMatch(error,/must-not-leak|private-cookie|secret-token/);
+  assert.equal(client.getStatus().lastError,error,'terminate error must not overwrite the HTTP diagnostic');
   client.stop();
 });
