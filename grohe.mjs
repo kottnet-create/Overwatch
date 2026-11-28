@@ -145,7 +145,7 @@ export function createGrohe({root=process.cwd(),fetchImpl=fetch}={}) {
     }
 
     const html=await page.text();
-    const match=html.match(/action\\s*=\\s*["']([^"']+)["']/i);
+    const match=html.match(/action\s*=\s*["']([^"']+)["']/i);
     if(!match) {
       throw new Error('GROHE login form was not found.');
     }
@@ -176,7 +176,7 @@ export function createGrohe({root=process.cwd(),fetchImpl=fetch}={}) {
       throw new Error('GROHE login was not accepted (HTTP '+result.status+').');
     }
 
-    tokenUrl=tokenUrl.replace(/^ondus:\/\\//i,'https://');
+    tokenUrl=tokenUrl.replace(/^ondus:\/\//i,'https://');
     const parsedTokenUrl=new URL(tokenUrl);
     if(parsedTokenUrl.origin!==BASE||parsedTokenUrl.pathname!=='/v3/iot/oidc/token') {
       throw new Error('GROHE returned an unexpected token redirect.');
