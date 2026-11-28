@@ -21,8 +21,8 @@ function fixture(){
     getDetails:async(_location,_room,id)=>({
       data_latest:{measurement:id==='private-sense-id'
         ?{battery:100,humidity:54,temperature:21.5,timestamp:measurementAt}
-        :{flowrate:1.2,pressure:2.1,temperature_guard:18.4,timestamp:measurementAt}},
-      withdrawals:id==='private-guard-id'?{waterconsumption:2.5,maxflowrate:8.1,starttime:measurementAt,stoptime:measurementAt}:null,
+        :{flowrate:1.2,pressure:2.1,temperature_guard:18.4,timestamp:measurementAt},
+        withdrawals:id==='private-guard-id'?{waterconsumption:2.5,maxflowrate:8.1,starttime:measurementAt,stoptime:measurementAt}:null},
       notifications:id==='private-sense-id'?[{category:20,type:92,timestamp:measurementAt,is_read:false}]:[],
     }),
     getApplianceStatus:async()=>[{type:'connection',value:1},{type:'battery',value:100}],
