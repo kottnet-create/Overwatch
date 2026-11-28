@@ -63,6 +63,7 @@ test('does not mark a device available without both hardware metadata and a mesh
   const site = realisticSite();
   site.plejdDevices = [{deviceId: 'device-1', hardwareId: '1'}];
   site.outputAddress = {'device-1': {'0': 12}};
+  site.deviceAddress = {'device-1': 11};
   site.devices = [
     {deviceId: 'device-1', title: 'Known', outputType: 'LIGHT'},
     {deviceId: 'device-2', title: 'Missing hardware', outputType: 'RELAY'},
