@@ -8,6 +8,7 @@ class FakeWebSocket extends EventEmitter {
   constructor(url,options){super();this.url=url;this.options=options;this.readyState=0;this.sent=[];FakeWebSocket.latest=this;}
   send(value){this.sent.push(JSON.parse(value));}
   close(){this.readyState=3;this.emit('close',1000,'closed');}
+  terminate(){this.readyState=3;this.emit('close',1006,'terminated');}
   open(){this.readyState=1;this.emit('open');}
   message(inner,topic='control.out'){
     const data=Buffer.from(JSON.stringify(inner)).toString('base64');
@@ -50,5 +51,28 @@ test('applies live output updates and preserves a known level for state-only mes
   assert.deepEqual(client.getStates(),[{address:11,on:true,level:180}]);
   ws.message({raw:Buffer.from([0,0x97,0,1,0,...Array(18).fill(0)]).toString('base64'),index:11},'mesh.out');
   assert.deepEqual(client.getStates(),[{address:11,on:false,level:180}]);
+  client.stop();
+});
+
+
+test('captures safe details from a rejected WebSocket handshake',async()=>{
+  const client=createPlejdGatewayClient({
+    getConnectionInfo:async()=>({sessionToken:'secret-token',siteId:'s',resourceSetId:'r',clientId:'c'}),
+    WebSocketImpl:FakeWebSocket,pingIntervalMs:60000,
+  });
+  client.start();await new Promise(resolve=>setImmediate(resolve));
+  const ws=FakeWebSocket.latest;
+  const response=new EventEmitter();
+  response.statusCode=400;
+  response.headers={'content-type':'application/json','x-request-id':'request-123','set-cookie':'private-cookie'};
+  response.resume=()=>{};
+  ws.emit('unexpected-response',{},response);
+  response.emit('data',Buffer.from('{"error":"invalid resource","token":"must-not-leak"}'));
+  response.emit('end');
+  const error=client.getStatus().lastError;
+  assert.match(error,/HTTP 400/);
+  assert.match(error,/invalid resource/);
+  assert.match(error,/request-123/);
+  assert.doesNotMatch(error,/must-not-leak|private-cookie|secret-token/);
   client.stop();
 });
