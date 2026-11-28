@@ -140,11 +140,41 @@ export function createGrohe({root=process.cwd(),fetchImpl=fetch}={}) {
       throw new Error('GROHE returned an unexpected login redirect.');
     }
 
+    const tokenUrlInfo=new URL(tokenUrl);
+    const cookieNames=[...new Set(cookie.split(';')
+      .map(value=>value.trim().split('=')[0])
+      .filter(Boolean))];
+
+    console.log('GROHE token request:',{
+      host:tokenUrlInfo.host,
+      path:tokenUrlInfo.pathname,
+      queryKeys:[...tokenUrlInfo.searchParams.keys()],
+      cookieNames
+    });
+
     const response=await fetchImpl(tokenUrl,{
       method:'GET',
       redirect:'manual',
       headers:{Cookie:cookie,Accept:'application/json'}
     });
+
+    const safeUrl=value=>{
+      try {
+        const url=new URL(value);
+        return url.host+url.pathname;
+      } catch {
+        return 'saknas';
+      }
+    };
+
+    console.log('GROHE token response:',{
+      status:response.status??'saknas',
+      contentType:response.headers?.get?.('content-type')||'saknas',
+      responseUrl:safeUrl(response.url||''),
+      redirected:Boolean(response.redirected),
+      location:safeUrl(response.headers?.get?.('location')||'')
+    });
+
     const body=await responseJson(response,'GROHE token request');
 
     if(!body.access_token||!body.refresh_token) {
