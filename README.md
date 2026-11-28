@@ -94,6 +94,10 @@ The database location can be changed with `OVERWATCH_DB_PATH` in `.env`, for exa
 
 The history API is local-only: `/api/myuplink/history?hours=24` (up to 720 hours) and `/api/myuplink/history/latest`.
 
+## Tapo P115 energy monitoring
+
+Two local Tapo P115 plugs are polled read-only over the LAN: the basement dehumidifier (`192.168.20.120`) and the computer (`192.168.20.31`). Add `TAPO_USERNAME` and `TAPO_PASSWORD` to the private root `.env` file, enable Third-Party Compatibility in the Tapo app, then restart Overwatch. The adapter records current power (W), today's energy (kWh) and this month's energy (kWh) in the shared SQLite database every minute. It does not expose device controls. See [the Tapo connection notes](docs/CONNECTIONS.md).
+
 ## GROHE Sense / Sense Guard monitoring
 
 The private server-side GROHE adapter is read-only. Configure `GROHE_USERNAME` and `GROHE_PASSWORD` in your private `.env`, then connect with `node --env-file-if-exists=.env .\tools\grohe-connect.mjs`. The server discovers Sense Guard and Sense devices and records supported measurements in the shared `data/overwatch.sqlite` database. Collection runs at startup and every five minutes; measurement timestamps from GROHE are preserved and unchanged source readings are not inserted repeatedly. History retention is 30 days.
