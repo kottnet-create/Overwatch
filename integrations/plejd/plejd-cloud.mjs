@@ -54,3 +54,26 @@ export async function fetchPlejdInventory({username,password,siteId,fetchImpl=fe
  else throw new PlejdCloudError('Multiple Plejd installations found. Set PLEJD_SITE_ID to select one.');
  return mapSite(await getPlejdSite(token,selected.id,{fetchImpl,timeoutMs}));
 }
+/**
+ * Fetch the inventory and the minimum server-side metadata required by the
+ * read-only GWY-01 WebSocket. The session token is returned only to the caller
+ * inside the server process; never include this object in an API response.
+ */
+export async function fetchPlejdGatewayContext({username,password,siteId,fetchImpl=fetch,timeoutMs=DEFAULT_TIMEOUT_MS,mapSite}) {
+ if(typeof mapSite!=='function')throw new PlejdCloudError('Plejd inventory mapper is unavailable.');
+ const sessionToken=await loginPlejd({username,password,fetchImpl,timeoutMs});
+ const sites=await listPlejdSites(sessionToken,{fetchImpl,timeoutMs});
+ let selected;
+ if(siteId){selected=sites.find(s=>s.id===siteId);if(!selected)throw new PlejdCloudError('Configured Plejd site ID was not found in this account.');}
+ else if(sites.length===1)[selected]=sites;
+ else throw new PlejdCloudError('Multiple Plejd installations found. Set PLEJD_SITE_ID to select one.');
+ const raw=await getPlejdSite(sessionToken,selected.id,{fetchImpl,timeoutMs});
+ const gateways=Array.isArray(raw.gateways)?raw.gateways:[];
+ const gateway=gateways.find(item=>item&&typeof item==='object'&&item.deviceId);
+ if(!gateway)return {sessionToken,inventory:mapSite(raw),resourceSetId:null,gatewayAvailable:false};
+ const resourceSets=Array.isArray(raw.resourceSets)?raw.resourceSets:[];
+ const resourceSetId=typeof gateway.resourceSetId==='string'&&gateway.resourceSetId
+  ? gateway.resourceSetId
+  : (typeof resourceSets[0]?.objectId==='string'?resourceSets[0].objectId:null);
+ return {sessionToken,inventory:mapSite(raw),resourceSetId,gatewayAvailable:Boolean(resourceSetId)};
+}
