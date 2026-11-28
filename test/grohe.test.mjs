@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -146,7 +146,7 @@ test('GROHE login completes the mocked authentication flow safely',async t=>{
   assert.match(requests[2].url,/^https:\/\/idp2-apigw\.cloud\.grohe\.com\//);
   assert.equal(
     requests[2].options.headers.Cookie,
-    'session=initial; session=authenticated'
+    'session=authenticated'
   );
 
   const saved=JSON.parse(
@@ -154,6 +154,104 @@ test('GROHE login completes the mocked authentication flow safely',async t=>{
   );
   assert.equal(saved.access_token,'mock-access-token');
   assert.equal(saved.refresh_token,'mock-refresh-token');
+  assert.equal(grohe.status().connected,true);
+  assert.equal(JSON.stringify(result).includes('mock-access-token'),false);
+});
+
+
+test('GROHE login follows the initial SSO redirect and keeps updated cookies',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'overwatch-grohe-sso-'));
+  fs.mkdirSync(path.join(root,'data'),{recursive:true});
+
+  const oldUser=process.env.GROHE_USERNAME;
+  const oldPassword=process.env.GROHE_PASSWORD;
+  process.env.GROHE_USERNAME='mock-user@example.test';
+  process.env.GROHE_PASSWORD='mock-password';
+
+  const requests=[];
+  const responses=[
+    {
+      status:302,ok:false,
+      headers:{
+        get:name=>name.toLowerCase()==='location'
+          ?'/v1/sso/auth/realms/idm-apigw/protocol/openid-connect/auth?client_id=iot&state=fake'
+          :null,
+        getSetCookie:()=>[
+          'AWSALB=load-balancer; Path=/; Secure',
+          'AWSALBCORS=cors; Path=/; Secure'
+        ]
+      },
+      text:async()=>''
+    },
+    {
+      status:200,ok:true,
+      headers:{
+        get:()=>null,
+        getSetCookie:()=>['AUTH_SESSION_ID=session-1; Path=/; Secure']
+      },
+      text:async()=>'<html><form action="/v1/sso/auth/realms/idm-apigw/login-actions/authenticate?session_code=fake"></form></html>'
+    },
+    {
+      status:302,ok:false,
+      headers:{
+        get:name=>name.toLowerCase()==='location'
+          ?'ondus://idp2-apigw.cloud.grohe.com/v3/iot/oidc/token?code=fake-code'
+          :null,
+        getSetCookie:()=>['KEYCLOAK_IDENTITY=identity; Path=/; Secure']
+      },
+      text:async()=>''
+    },
+    {
+      status:200,ok:true,
+      headers:{get:()=>null,getSetCookie:()=>[]},
+      json:async()=>({
+        access_token:'mock-access-token',
+        refresh_token:'mock-refresh-token',
+        expires_in:3600
+      })
+    }
+  ];
+
+  const fetchImpl=async(url,options={})=>{
+    requests.push({url,options});
+    const response=responses.shift();
+    assert.ok(response,'Unexpected extra GROHE request');
+    return response;
+  };
+
+  t.after(()=>{
+    fs.rmSync(root,{recursive:true,force:true});
+    if(oldUser===undefined)delete process.env.GROHE_USERNAME;
+    else process.env.GROHE_USERNAME=oldUser;
+    if(oldPassword===undefined)delete process.env.GROHE_PASSWORD;
+    else process.env.GROHE_PASSWORD=oldPassword;
+  });
+
+  const grohe=createGrohe({root,fetchImpl});
+  const result=await grohe.login();
+
+  assert.deepEqual(result,{connected:true,readOnly:true});
+  assert.equal(requests.length,4);
+  assert.equal(requests[0].url,'https://idp2-apigw.cloud.grohe.com/v3/iot/oidc/login');
+  assert.match(requests[1].url,/protocol\/openid-connect\/auth/);
+  assert.equal(
+    requests[1].options.headers.Cookie,
+    'AWSALB=load-balancer; AWSALBCORS=cors'
+  );
+  assert.match(requests[2].url,/login-actions\/authenticate/);
+  assert.equal(
+    requests[2].options.headers.Cookie,
+    'AWSALB=load-balancer; AWSALBCORS=cors; AUTH_SESSION_ID=session-1'
+  );
+  assert.equal(
+    requests[3].options.headers.Cookie,
+    'AWSALB=load-balancer; AWSALBCORS=cors; AUTH_SESSION_ID=session-1; KEYCLOAK_IDENTITY=identity'
+  );
+
+  const saved=JSON.parse(
+    fs.readFileSync(path.join(root,'data','grohe-auth.json'),'utf8')
+  );
+  assert.equal(saved.access_token,'mock-access-token');
   assert.equal(grohe.status().connected,true);
   assert.equal(JSON.stringify(result).includes('mock-access-token'),false);
 });
