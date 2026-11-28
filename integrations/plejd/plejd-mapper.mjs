@@ -21,7 +21,10 @@ function asInteger(value) {
  */
 export function mapPlejdSite(rawSite) {
   const site = asRecord(rawSite);
-  const siteId = asString(site.siteId);
+  // getSiteById returns inventory collections at the root, but site identity
+  // metadata (siteId/title) is nested under `site`.
+  const siteMetadata = asRecord(site.site);
+  const siteId = asString(site.siteId) || asString(siteMetadata.siteId);
   if (!siteId) throw new PlejdCloudError('Plejd site response is missing siteId.');
   if (!Array.isArray(site.devices)) {
     throw new PlejdCloudError('Plejd site response is missing its devices list.');
@@ -97,7 +100,7 @@ export function mapPlejdSite(rawSite) {
 
   return {
     provider: 'Plejd',
-    site: {id: siteId, name: asString(site.title, 'Plejd-installation')},
+    site: {id: siteId, name: asString(site.title) || asString(siteMetadata.title, 'Plejd-installation')},
     readOnly: true,
     rooms: [...roomsById].map(([id, name]) => ({id, name})),
     devices,
