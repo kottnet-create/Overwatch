@@ -28,14 +28,15 @@ function fixture(){
     getApplianceStatus:async()=>[{type:'connection',value:1},{type:'battery',value:100}],
     close(){},
   };
-  return {root,dbPath,now,grohe};
+  return {root,dbPath,now,measurementAt,grohe};
 }
 
 test('GROHE refresh stores normalized measurements and returns safe device metadata',async t=>{
   const f=fixture();
-  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  const monitors=[];
+  t.after(()=>{for(const item of monitors.reverse())item.close();fs.rmSync(f.root,{recursive:true,force:true});});
   const monitor=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe:f.grohe,now:()=>f.now});
-  t.after(()=>monitor.close());
+  monitors.push(monitor);
 
   const result=await monitor.refresh();
   assert.equal(result.updated,true);
@@ -62,21 +63,23 @@ test('GROHE refresh stores normalized measurements and returns safe device metad
   assert.ok(history.samples.some(row=>row.parameterId==='withdrawal.waterconsumption'&&row.value===2.5&&row.unit==='L'));
   await monitor.refresh();
   assert.equal(monitor.getHistory(24).count,8,'unchanged provider timestamps are not stored repeatedly');
-  assert.equal(history.samples[0].sourceAt,measurementAt);
+  assert.equal(history.samples[0].sourceAt,f.measurementAt);
 
   monitor.close();
+  monitors.splice(monitors.indexOf(monitor),1);
   const reopened=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe:f.grohe,now:()=>f.now});
-  t.after(()=>reopened.close());
+  monitors.push(reopened);
   await reopened.refresh();
   assert.equal(reopened.getHistory(24).count,8,'deduplication survives a server restart');
 });
 
 test('GROHE does not report connected or create history when credentials are absent',async t=>{
   const f=fixture();
-  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  const monitors=[];
+  t.after(()=>{for(const item of monitors.reverse())item.close();fs.rmSync(f.root,{recursive:true,force:true});});
   const grohe={...f.grohe,status:()=>({configured:false,connected:false,readOnly:true})};
   const monitor=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe,now:()=>f.now});
-  t.after(()=>monitor.close());
+  monitors.push(monitor);
 
   const result=await monitor.refresh();
   assert.equal(result.updated,false);
@@ -88,13 +91,14 @@ test('GROHE does not report connected or create history when credentials are abs
 
 test('GROHE stale source timestamps are preserved rather than refreshed to poll time',async t=>{
   const f=fixture();
-  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  const monitors=[];
+  t.after(()=>{for(const item of monitors.reverse())item.close();fs.rmSync(f.root,{recursive:true,force:true});});
   const old='2026-06-14T00:00:00.000Z';
   const grohe={...f.grohe,getDetails:async()=>({data_latest:{measurement:{
     battery:100,humidity:40,temperature:20,timestamp:old,
   }}})};
   const monitor=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe,now:()=>f.now});
-  t.after(()=>monitor.close());
+  monitors.push(monitor);
 
   await monitor.refresh();
   const sense=monitor.getDevices().find(device=>device.kind==='sense');
