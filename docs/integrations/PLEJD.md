@@ -17,7 +17,7 @@ The intended flow is:
 5. Persist meaningful state changes using the existing shared measurement/history storage conventions.
 6. Expose status and inventory through read-only local API routes.
 
-The first implementation stage now includes a read-only Parse cloud client, local inventory monitor and two GET endpoints. The gateway WebSocket and live state are still separate future work.
+The integration includes a read-only Parse cloud client, local inventory monitor, a persistent GWY-01 WebSocket client, an initial mesh-state snapshot and live output-state updates. Gateway reconnects use bounded backoff and a site-derived stable client GUID.
 
 ## Data and privacy rules
 
@@ -60,7 +60,8 @@ PLEJD_SITE_ID=
 - [x] Read-only cloud login and site inventory client implemented.
 - [x] Local monitor and GET endpoints implemented.
 - [x] Unit tests authored for mapper, cloud client and monitor.
-- [ ] Run the complete Plejd test folder locally.
+- [ ] Run the complete Plejd test folder locally, including gateway-client tests.
 - [ ] Verify inventory against the user's live Plejd account.
-- [ ] Implement GWY-01 WebSocket subscription and validate live state.
+- [x] Implement GWY-01 WebSocket subscription, initial snapshot and live output-state decoding.
+- [ ] Validate the permanent WebSocket client against the user's live gateway and confirm reconnect behavior.
 - [ ] Add SQLite history and UI.
