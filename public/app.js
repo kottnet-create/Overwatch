@@ -1,13 +1,13 @@
 'use strict';
 const M=ObservatoryModel,C=window.OBSERVATORY_CONFIG||{},$=id=>document.getElementById(id);
-let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Starting myUplink check…',nibeRefreshPromise=null;
+let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Starting myUplink check…',nibeRefreshPromise=null,groheStatus=null,groheDevices=[],groheHistory=[],groheSummary=null,groheRefreshPromise=null,groheLastRefreshAt=0;
 const text=(id,value)=>$(id).textContent=value;
 const formatTime=at=>new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const value=(n,unit='W')=>Number.isFinite(n)?(unit==='W'?(n/1000).toFixed(2):unit==='%'?Math.round(n):n.toFixed(1)):'—';
 const unitLabel=unit=>unit==='W'?'kW':unit;
 const powerDisplay=n=>Number.isFinite(n)?(Math.abs(n)<1000?Math.round(n)+' W':(n/1000).toFixed(2)+' kW'):'—';
 function message(s){text('message',s);}
-function show(next){view=['overview','thermal','history','connections','cameras','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Home, in view.',thermal:'Heating, understood.',history:'A little perspective.',connections:'Your connected systems.',cameras:'Cameras around your home.',connect:'Make it yours.'})[view]);render();}
+function show(next){view=['overview','thermal','grohe','history','connections','cameras','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Home, in view.',thermal:'Heating, understood.',grohe:'Water and indoor climate.',history:'A little perspective.',connections:'Your connected systems.',cameras:'Cameras around your home.',connect:'Make it yours.'})[view]);render();}
 function card(label,n,unit,note,kind='') {const el=document.createElement('article');el.className='card energy-card '+kind;const l=document.createElement('div');l.className='label';l.textContent=label;const r=document.createElement('div');r.className='reading';r.textContent=typeof n==='string'?n:unit==='W'?powerDisplay(n):value(n,unit);if(unit!=='W'){const u=document.createElement('small');u.textContent=unitLabel(unit);r.append(u);}const p=document.createElement('p');p.textContent=note;el.append(l,r,p);return el;}
 function subset(hours=24){const to=Date.parse(data.samples.at(-1).at);return data.samples.filter(s=>Date.parse(s.at)>=to-hours*3600000);}
 function chart(id,keys,samples){const el=$(id);el.replaceChildren();const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('role','img');svg.setAttribute('aria-label',keys.map(k=>M.metrics[k].label).join(' and ')+' over time');
@@ -309,7 +309,82 @@ function cameraPtzControls(){
 }
 function cameraPanel(camera,large=false){const el=document.createElement('article');el.className='card camera-tile'+(large?' camera-tile-large':'');const head=document.createElement('div');head.className='heading';const left=document.createElement('div'),eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent=camera.location||'CAMERA';const title=document.createElement('h2');title.textContent=camera.name;left.append(eyebrow,title);const badge=document.createElement('span');badge.className='tibber-state '+(camera.status==='live-ready'?'online':'offline');badge.textContent=camera.statusLabel;head.append(left,badge);const preview=document.createElement('div');preview.className='camera-preview';if(camera.playerUrl){const frame=document.createElement('iframe');frame.src=camera.playerUrl;frame.title=camera.name+' live video';frame.loading='lazy';frame.allow='autoplay; fullscreen';frame.referrerPolicy='no-referrer';preview.append(frame);}else{preview.textContent='LIVE VIDEO NOT CONFIGURED';}const model=document.createElement('p');model.className='note';model.textContent=camera.model+' · '+camera.note;el.append(head,preview,model);if(large&&camera.id==='garage-c520ws')el.append(cameraPtzControls());return el;}
 async function refreshCameras(){try{const response=await fetch('./api/cameras',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const result=await response.json(),items=Array.isArray(result.cameras)?result.cameras:[];for(const [id,large] of [['camera-home-grid',false],['camera-page-grid',true]]){const host=$(id);if(host)host.replaceChildren(...items.map(c=>cameraPanel(c,large)));}}catch(error){for(const id of ['camera-home-grid','camera-page-grid']){const host=$(id);if(host){const p=document.createElement('p');p.className='note';p.textContent='Camera status unavailable: '+error.message;host.replaceChildren(p);}}}}
+function drawGroheDailyChart(id,rows){
+ const host=$(id);if(!host)return;host.replaceChildren();
+ const data=Array.isArray(rows)?rows.filter(row=>/^\\d{4}-\\d{2}-\\d{2}$/.test(row.date)&&Number.isFinite(Number(row.waterconsumption))):[];
+ if(!data.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Ingen daglig vattenhistorik tillgänglig ännu.';host.append(empty);return;}
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 220');svg.setAttribute('role','img');svg.setAttribute('aria-label','Daglig vattenförbrukning i liter');
+ const values=data.map(row=>Number(row.waterconsumption)),max=Math.max(1,...values),base=174,barWidth=Math.min(64,520/data.length);
+ for(let i=0;i<=3;i++){const y=20+i*48,line=document.createElementNS(ns,'line');line.setAttribute('x1','48');line.setAttribute('x2','780');line.setAttribute('y1',y);line.setAttribute('y2',y);line.setAttribute('stroke','#35432f');svg.append(line);}
+ data.forEach((row,index)=>{const x=62+index*(710/data.length)+(710/data.length-barWidth)/2,height=values[index]/max*base,y=base+20-height;const rect=document.createElementNS(ns,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width',barWidth);rect.setAttribute('height',Math.max(1,height));rect.setAttribute('rx','4');rect.setAttribute('fill','#2996d6');const title=document.createElementNS(ns,'title');title.textContent=row.date+': '+values[index].toFixed(1)+' L';rect.append(title);svg.append(rect);const label=document.createElementNS(ns,'text');label.setAttribute('x',x+barWidth/2);label.setAttribute('y','210');label.setAttribute('text-anchor','middle');label.textContent=row.date.slice(5);svg.append(label);});
+ host.append(svg);
+}
+const groheNumber=n=>Number.isFinite(Number(n))?new Intl.NumberFormat('sv-SE',{maximumFractionDigits:1}).format(Number(n)):'—';
+function renderWaterOverview(){
+ if(!$('water-home-status'))return;
+ const connected=groheStatus?.connected===true;
+ $('water-home-status').className='tibber-state'+(connected?' online':' offline');
+ $('water-home-status').textContent=connected?'GROHE ANSLUTEN':'GROHE EJ ANSLUTEN';
+ $('water-today-value').textContent=groheSummary?.waterTodayLiters===null||groheSummary?.waterTodayLiters===undefined?'—':groheNumber(groheSummary.waterTodayLiters);
+ $('water-current-flow').textContent=groheSummary?.currentFlowrate===null||groheSummary?.currentFlowrate===undefined?'—':groheNumber(groheSummary.currentFlowrate);
+ $('water-pressure').textContent=groheSummary?.pressure===null||groheSummary?.pressure===undefined?'—':groheNumber(groheSummary.pressure);
+ $('water-last-withdrawal').textContent=groheSummary?.latestWithdrawalLiters===null||groheSummary?.latestWithdrawalLiters===undefined?'—':groheNumber(groheSummary.latestWithdrawalLiters);
+ $('water-home-note').textContent=groheSummary?.dailyWaterAvailable
+  ?'Dagsförbrukning från GROHE Guard · Senast hämtad '+(groheStatus?.lastSuccessAt?formatTime(groheStatus.lastSuccessAt):'nyss')+'.'
+  :groheSummary?.dailyWaterError||'Väntar på daglig vattenhistorik från GROHE Guard.';
+ drawGroheDailyChart('water-overview-chart',groheSummary?.dailyWater||[]);
+}
+function renderGrohePage(){
+ if(!$('grohe-page-status'))return;
+ const connected=groheStatus?.connected===true;
+ $('grohe-page-status').className='tibber-state'+(connected?' online':' offline');
+ $('grohe-page-status').textContent=connected?'GROHE ANSLUTEN':'GROHE EJ ANSLUTEN';
+ $('grohe-updated').textContent=groheStatus?.lastSuccessAt?'Senast kontakt '+formatTime(groheStatus.lastSuccessAt):'Ingen lyckad hämtning ännu';
+ const guard=groheDevices.find(device=>device.kind==='guard'&&Number(device.status?.connection)===1)||groheDevices.find(device=>device.kind==='guard');
+ const sense=groheDevices.find(device=>device.kind==='sense'&&Number(device.status?.connection)===1)||groheDevices.find(device=>device.kind==='sense');
+ const setState=(id,device)=>{const el=$(id);el.className='tibber-state'+(device?.status?.connection===1?' online':' offline');el.textContent=device?.status?.connection===1?'ANSLUTEN':device?'FRÅNKOPPLAD':'SAKNAS';};
+ setState('grohe-guard-status',guard);setState('grohe-sense-status',sense);
+ const summary=groheSummary||{};
+ $('grohe-flowrate').textContent=summary.currentFlowrate===null||summary.currentFlowrate===undefined?'—':groheNumber(summary.currentFlowrate)+' L/min';
+ $('grohe-pressure').textContent=summary.pressure===null||summary.pressure===undefined?'—':groheNumber(summary.pressure)+' bar';
+ $('grohe-withdrawal').textContent=summary.latestWithdrawalLiters===null||summary.latestWithdrawalLiters===undefined?'—':groheNumber(summary.latestWithdrawalLiters)+' L';
+ $('grohe-max-flow').textContent=summary.maxWithdrawalFlowrate===null||summary.maxWithdrawalFlowrate===undefined?'—':groheNumber(summary.maxWithdrawalFlowrate)+' L/min';
+ $('grohe-guard-updated').textContent=guard?.lastMeasurementAt?'Senaste mätning '+formatTime(guard.lastMeasurementAt)+' · '+(guard.dataFreshness==='fresh'?'Färska värden':'Mätvärden '+guard.dataFreshness):'Ingen Guard-mätning tillgänglig.';
+ $('grohe-sense-temperature').textContent=summary.senseTemperature===null||summary.senseTemperature===undefined?'—':groheNumber(summary.senseTemperature)+' °C';
+ $('grohe-sense-humidity').textContent=summary.senseHumidity===null||summary.senseHumidity===undefined?'—':groheNumber(summary.senseHumidity)+' %';
+ $('grohe-sense-battery').textContent=summary.senseBattery===null||summary.senseBattery===undefined?'—':groheNumber(summary.senseBattery)+' %';
+ $('grohe-sense-notifications').textContent=sense?String(sense.notifications?.length??0):'—';
+ $('grohe-sense-updated').textContent=sense?.lastMeasurementAt?'Senaste mätning '+formatTime(sense.lastMeasurementAt)+' · '+(sense.dataFreshness==='fresh'?'Färska värden':'Mätvärden '+sense.dataFreshness):'Ingen Sense-mätning tillgänglig.';
+ $('grohe-water-note').textContent=summary.dailyWaterAvailable?'Dagssummor från aktiv GROHE Guard. Äldre och frånkopplade enheter räknas inte med.':summary.dailyWaterError||'Daglig vattenhistorik är ännu inte tillgänglig.';
+ drawGroheDailyChart('grohe-daily-chart',summary.dailyWater||[]);
+ const body=$('grohe-history-table');body.replaceChildren();
+ const rows=groheHistory.slice().sort((a,b)=>Date.parse(b.sourceAt)-Date.parse(a.sourceAt)).slice(0,12);
+ if(!rows.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=4;cell.textContent='Ingen historik i det valda intervallet.';row.append(cell);body.append(row);}
+ rows.forEach(sample=>{const row=document.createElement('tr');[sample.deviceName,sample.parameterName,groheNumber(sample.value)+' '+sample.unit,formatTime(sample.sourceAt)].forEach(value=>{const cell=document.createElement('td');cell.textContent=value;row.append(cell);});body.append(row);});
+}
+async function refreshGrohe(force=false){
+ if(groheRefreshPromise)return groheRefreshPromise;
+ if(!force&&Date.now()-groheLastRefreshAt<5*60*1000)return;
+ groheRefreshPromise=(async()=>{
+  try{
+   const response=await fetch('./api/grohe/devices',{cache:'no-store'});
+   if(!response.ok)throw new Error('GROHE HTTP '+response.status);
+   const result=await response.json();groheStatus=result.status||null;groheDevices=Array.isArray(result.devices)?result.devices:[];groheLastRefreshAt=Date.now();
+   const [summaryResponse,historyResponse]=await Promise.all([
+    fetch('./api/grohe/summary',{cache:'no-store'}),
+    fetch('./api/grohe/history?hours=720',{cache:'no-store'}),
+   ]);
+   if(summaryResponse.ok)groheSummary=await summaryResponse.json();
+   if(historyResponse.ok){const history=await historyResponse.json();groheHistory=Array.isArray(history.samples)?history.samples:[];}
+  }catch(error){
+   groheStatus={connected:false,lastError:error.message};groheSummary=groheSummary||null;
+  }
+  renderWaterOverview();if(view==='grohe')renderGrohePage();
+ })();
+ try{return await groheRefreshPromise;}finally{groheRefreshPromise=null;}
+}
 function render(){
+ renderWaterOverview();
  const latest=M.latest(data),v=latest.values,stale=M.age(data)>90000;
  const live=Boolean(tibberLive&&tibberLive.latest);
  const t=live?tibberLive.latest:null;
@@ -368,6 +443,7 @@ function render(){
    tibberChart('energy-chart',tibberHistory,Number($('overview-range').value));
   }else chart('energy-chart',['solar','siteLoad'],subset(Number($('overview-range').value)));
  }
+ if(view==='grohe')renderGrohePage();
  if(view==='thermal'){
   // The current thermal page uses measurement cards and history dialogs.
   // Legacy chart containers are not present in index.html, so guard this path.
@@ -418,4 +494,4 @@ $('export').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type
 $('recorder').onclick=async()=>{try{if(location.protocol==='file:')throw Error('Start the optional local server with npm start, then open its printed address.');const response=await fetch('./api/history',{cache:'no-store'});if(!response.ok)throw Error('Recorder history is unavailable. Start the included local server and recorder; see README.');const next=M.validate(await response.json());data=next;mode='recorder';message('Loaded local recorder history. Click again to refresh; this is a snapshot.');render()}catch(e){message(e.message)}};
 if(C.illustration && !/^(?:https?:|\/\/|data:|javascript:)/i.test(C.illustration))$('house-art').src=C.illustration;
 $('house-art').onerror=()=>{$('house-art').onerror=null;$('house-art').src='./assets/starter-house.svg';message('Custom artwork was unavailable. Using the included generic illustration.')};
-show(location.hash.slice(1));connectTibberEvents();refreshTibber();refreshMyUplink();refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink()}},15000);
+show(location.hash.slice(1));connectTibberEvents();refreshTibber();refreshMyUplink();refreshGrohe(true);refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshGrohe()}},15000);
