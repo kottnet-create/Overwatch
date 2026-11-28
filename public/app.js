@@ -1,13 +1,13 @@
 'use strict';
 const M=ObservatoryModel,C=window.OBSERVATORY_CONFIG||{},$=id=>document.getElementById(id);
-let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Starting myUplink check…',nibeRefreshPromise=null,groheStatus=null,groheDevices=[],groheHistory=[],groheSummary=null,groheRefreshPromise=null,groheLastRefreshAt=0;
+let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Starting myUplink check…',nibeRefreshPromise=null,groheStatus=null,groheDevices=[],groheHistory=[],groheSummary=null,groheRefreshPromise=null,groheLastRefreshAt=0,tapoStatus=null,tapoDevices=[],tapoHistory=[],tapoSummary=null,tapoRefreshPromise=null,tapoLastRefreshAt=0;
 const text=(id,value)=>$(id).textContent=value;
 const formatTime=at=>new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const value=(n,unit='W')=>Number.isFinite(n)?(unit==='W'?(n/1000).toFixed(2):unit==='%'?Math.round(n):n.toFixed(1)):'—';
 const unitLabel=unit=>unit==='W'?'kW':unit;
 const powerDisplay=n=>Number.isFinite(n)?(Math.abs(n)<1000?Math.round(n)+' W':(n/1000).toFixed(2)+' kW'):'—';
 function message(s){text('message',s);}
-function show(next){view=['overview','thermal','grohe','history','connections','cameras','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Home, in view.',thermal:'Heating, understood.',grohe:'Water and indoor climate.',history:'A little perspective.',connections:'Your connected systems.',cameras:'Cameras around your home.',connect:'Make it yours.'})[view]);render();}
+function show(next){view=['overview','thermal','grohe','history','connections','cameras','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Home, in view.',thermal:'Heating, understood.',grohe:'Water and indoor climate.',history:'A little perspective.',connections:'Your connected systems.',cameras:'Tapo / Smart devices.',connect:'Make it yours.'})[view]);render();}
 function card(label,n,unit,note,kind='') {const el=document.createElement('article');el.className='card energy-card '+kind;const l=document.createElement('div');l.className='label';l.textContent=label;const r=document.createElement('div');r.className='reading';r.textContent=typeof n==='string'?n:unit==='W'?powerDisplay(n):value(n,unit);if(unit!=='W'){const u=document.createElement('small');u.textContent=unitLabel(unit);r.append(u);}const p=document.createElement('p');p.textContent=note;el.append(l,r,p);return el;}
 function subset(hours=24){const to=Date.parse(data.samples.at(-1).at);return data.samples.filter(s=>Date.parse(s.at)>=to-hours*3600000);}
 function chart(id,keys,samples){const el=$(id);el.replaceChildren();const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('role','img');svg.setAttribute('aria-label',keys.map(k=>M.metrics[k].label).join(' and ')+' over time');
@@ -384,8 +384,54 @@ async function refreshGrohe(force=false){
    groheLastRefreshAt=Date.now();groheStatus={connected:false,lastError:error.message};groheSummary=groheSummary||null;
   }
   renderWaterOverview();if(view==='grohe')renderGrohePage();
+ if(view==='cameras')renderTapoPage();
  })();
  try{return await groheRefreshPromise;}finally{groheRefreshPromise=null;}
+}
+const tapoNumber=n=>Number.isFinite(Number(n))?new Intl.NumberFormat('sv-SE',{maximumFractionDigits:2}).format(Number(n)):'—';
+function renderTapoPage(){
+ const host=$('tapo-device-grid');if(!host)return;
+ const devices=Array.isArray(tapoSummary?.devices)?tapoSummary.devices:tapoDevices;
+ const connected=devices.filter(device=>device.connected).length;
+ const status=$('tapo-page-status');
+ if(status){status.className='tibber-state'+(connected===devices.length&&devices.length?' online':' offline');status.textContent=connected+'/'+devices.length+' UTTAG ANSLUTNA';}
+ $('tapo-updated').textContent=tapoStatus?.lastSuccessAt?'Senast hämtad '+formatTime(tapoStatus.lastSuccessAt):tapoStatus?.lastError||'Ingen lyckad hämtning ännu';
+ host.replaceChildren();
+ if(!devices.length){const empty=document.createElement('p');empty.className='note';empty.textContent=tapoStatus?.configured===false?'Ange TAPO_USERNAME och TAPO_PASSWORD i den privata .env-filen och starta om Overwatch.':'Inga Tapo-uttag är tillgängliga ännu.';host.append(empty);}
+ for(const device of devices){
+  const tile=document.createElement('article');tile.className='card tapo-device-card';
+  const head=document.createElement('div');head.className='heading';
+  const titleWrap=document.createElement('div');const eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent=device.model||'TAPO P115';
+  const title=document.createElement('h2');title.textContent=device.name;titleWrap.append(eyebrow,title);
+  const badge=document.createElement('span');badge.className='tibber-state'+(device.connected?' online':' offline');badge.textContent=device.connected?'ANSLUTEN':'FRÅNKOPPLAD';head.append(titleWrap,badge);tile.append(head);
+  const metrics=document.createElement('div');metrics.className='tapo-reading-grid';
+  for(const [label,value,unit] of [['Aktuell effekt',device.currentPowerW,'W'],['Energi idag',device.todayEnergyKwh,'kWh'],['Energi denna månad',device.monthEnergyKwh,'kWh']]){
+   const item=document.createElement('div');const name=document.createElement('span');name.textContent=label;const reading=document.createElement('strong');reading.textContent=tapoNumber(value);const suffix=document.createElement('small');suffix.textContent=unit;item.append(name,reading,suffix);metrics.append(item);
+  }
+  tile.append(metrics);
+  const meta=document.createElement('p');meta.className='note';meta.textContent=device.ip+' · '+(device.deviceOn===null?'Strömstatus okänd':device.deviceOn?'Uttaget är på':'Uttaget är av')+(device.lastError?' · '+device.lastError:'');
+  tile.append(meta);host.append(tile);
+ }
+ const body=$('tapo-history-table');if(body){body.replaceChildren();const rows=[...tapoHistory].slice(-30).reverse();for(const sample of rows){const row=document.createElement('tr');[sample.deviceName,sample.parameterName,tapoNumber(sample.value)+' '+sample.unit,formatTime(sample.sourceAt)].forEach(value=>{const cell=document.createElement('td');cell.textContent=value;row.append(cell);});body.append(row);}if(!rows.length){const row=document.createElement('tr');const cell=document.createElement('td');cell.colSpan=4;cell.textContent='Ingen historik ännu. Mätvärden visas när uttagen har lästs in.';row.append(cell);body.append(row);}}
+}
+async function refreshTapo(force=false){
+ if(tapoRefreshPromise)return tapoRefreshPromise;
+ if(!force&&Date.now()-tapoLastRefreshAt<5*60*1000)return;
+ tapoRefreshPromise=(async()=>{
+  try{
+   const response=await fetch('./api/tapo/devices',{cache:'no-store'});
+   if(!response.ok)throw new Error('Tapo HTTP '+response.status);
+   const result=await response.json();tapoStatus=result.status||null;tapoDevices=Array.isArray(result.devices)?result.devices:[];tapoLastRefreshAt=Date.now();
+   const [summaryResponse,historyResponse]=await Promise.all([
+    fetch('./api/tapo/summary',{cache:'no-store'}),
+    fetch('./api/tapo/history?hours=720',{cache:'no-store'}),
+   ]);
+   if(summaryResponse.ok)tapoSummary=await summaryResponse.json();
+   if(historyResponse.ok){const history=await historyResponse.json();tapoHistory=Array.isArray(history.samples)?history.samples:[];}
+  }catch(error){tapoLastRefreshAt=Date.now();tapoStatus={connected:false,lastError:error.message};}
+  renderTapoPage();
+ })();
+ try{return await tapoRefreshPromise;}finally{tapoRefreshPromise=null;}
 }
 function render(){
  renderWaterOverview();
@@ -498,4 +544,4 @@ $('export').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type
 $('recorder').onclick=async()=>{try{if(location.protocol==='file:')throw Error('Start the optional local server with npm start, then open its printed address.');const response=await fetch('./api/history',{cache:'no-store'});if(!response.ok)throw Error('Recorder history is unavailable. Start the included local server and recorder; see README.');const next=M.validate(await response.json());data=next;mode='recorder';message('Loaded local recorder history. Click again to refresh; this is a snapshot.');render()}catch(e){message(e.message)}};
 if(C.illustration && !/^(?:https?:|\/\/|data:|javascript:)/i.test(C.illustration))$('house-art').src=C.illustration;
 $('house-art').onerror=()=>{$('house-art').onerror=null;$('house-art').src='./assets/starter-house.svg';message('Custom artwork was unavailable. Using the included generic illustration.')};
-show(location.hash.slice(1));connectTibberEvents();refreshTibber();refreshMyUplink();refreshGrohe(true);refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshGrohe()}},15000);
+show(location.hash.slice(1));connectTibberEvents();refreshTibber();refreshMyUplink();refreshGrohe(true);refreshTapo(true);refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshGrohe();refreshTapo()}},15000);
