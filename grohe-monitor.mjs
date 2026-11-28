@@ -146,6 +146,7 @@ export function createGroheMonitor({
                 });
               }
               if(measurements.length){
+                if(!lastRecordedSourceAt)getStore();
                 const freshMeasurements=measurements.filter(item=>
                   lastRecordedSourceAt?.get(key+'\\u001f'+item.parameterId)!==item.sourceAt
                 );
