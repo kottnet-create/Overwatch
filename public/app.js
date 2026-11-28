@@ -358,6 +358,9 @@ function renderGrohePage(){
  $('grohe-sense-updated').textContent=sense?.lastMeasurementAt?'Senaste mätning '+formatTime(sense.lastMeasurementAt)+' · '+(sense.dataFreshness==='fresh'?'Färska värden':'Mätvärden '+sense.dataFreshness):'Ingen Sense-mätning tillgänglig.';
  $('grohe-water-note').textContent=summary.dailyWaterAvailable?'Dagssummor från aktiv GROHE Guard. Äldre och frånkopplade enheter räknas inte med.':summary.dailyWaterError||'Daglig vattenhistorik är ännu inte tillgänglig.';
  drawGroheDailyChart('grohe-daily-chart',summary.dailyWater||[]);
+ const inventory=$('grohe-device-table');inventory.replaceChildren();
+ if(!groheDevices.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=5;cell.textContent='Inga enheter hittades.';row.append(cell);inventory.append(row);}
+ groheDevices.forEach(device=>{const row=document.createElement('tr');const connected=device.status?.connection===1;const values=[device.name,device.room,device.kind==='guard'?'Sense Guard':device.kind==='sense'?'Sense':'Okänd',connected?'Ansluten':'Frånkopplad',device.dataFreshness==='fresh'?'Färska värden':device.dataFreshness==='stale'?'Inaktuella värden':device.dataFreshness||'Okänt'];values.forEach(value=>{const cell=document.createElement('td');cell.textContent=value;row.append(cell);});inventory.append(row);});
  const body=$('grohe-history-table');body.replaceChildren();
  const rows=groheHistory.slice().sort((a,b)=>Date.parse(b.sourceAt)-Date.parse(a.sourceAt)).slice(0,12);
  if(!rows.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=4;cell.textContent='Ingen historik i det valda intervallet.';row.append(cell);body.append(row);}
