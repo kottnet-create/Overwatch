@@ -4,7 +4,7 @@ A free, local-first foundation for a dashboard that helps you understand your ho
 
 [Download the starter](https://github.com/prmgr-org/prmgr-observatory-starter/releases/latest) · [Connection guide](docs/CONNECTIONS.md)
 
-**Version 1.0.0 · No account, subscription, external scripts, analytics, npm dependencies, or build step.**
+**Version 1.0.0 · Local-first dashboard with server-side integrations, no frontend build step, and no external analytics.**
 
 ## Start here — no coding needed for the demo
 
