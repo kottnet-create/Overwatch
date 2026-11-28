@@ -55,7 +55,7 @@ export function createGroheMonitor({
       store=createMeasurementStore({dbPath,now,retentionDays:30});
       lastRecordedSourceAt=new Map();
       for(const row of store.getLatest({source:SOURCE,limit:5000})){
-        lastRecordedSourceAt.set(row.deviceId+'\\u001f'+row.parameterId,row.sourceAt);
+        lastRecordedSourceAt.set(row.deviceId+'\u001f'+row.parameterId,row.sourceAt);
       }
     }
     return store;
@@ -153,7 +153,7 @@ export function createGroheMonitor({
               if(measurements.length){
                 if(!lastRecordedSourceAt)getStore();
                 const freshMeasurements=measurements.filter(item=>
-                  lastRecordedSourceAt?.get(key+'\\u001f'+item.parameterId)!==item.sourceAt
+                  lastRecordedSourceAt?.get(key+'\u001f'+item.parameterId)!==item.sourceAt
                 );
                 if(freshMeasurements.length)batches.push({deviceId:key,measurements:freshMeasurements,systemId:''});
               }
@@ -167,7 +167,7 @@ export function createGroheMonitor({
           for(const batch of batches){
             measurementStore.recordBatch({...batch,source:SOURCE,receivedAt});
             for(const item of batch.measurements){
-              lastRecordedSourceAt.set(batch.deviceId+'\\u001f'+item.parameterId,item.sourceAt);
+              lastRecordedSourceAt.set(batch.deviceId+'\u001f'+item.parameterId,item.sourceAt);
             }
           }
         }
