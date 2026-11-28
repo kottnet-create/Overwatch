@@ -4,6 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readHistory} from './history.mjs';
 import {createTibberMonitor} from './tibber.mjs';
+import {createGroheMonitor} from './grohe-monitor.mjs';
 import {createNordPoolPrices} from './nordpool-prices.mjs';
 import {createMyUplink} from './myuplink.mjs';
 import {createNibeHistory} from './nibe-history.mjs';
@@ -16,7 +17,7 @@ import {getCameraPtzStatus,getCameraPtzDiagnostics,listCameraPresets,moveCamera,
 const root=path.dirname(fileURLToPath(import.meta.url));
 async function readJsonBody(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw new Error('Request body too large.');}if(!raw)return {};const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid request body.');return value;}
 const routes={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.js':'app.js','/model.js':'model.js','/config.js':'config.js','/assets/starter-house.svg':'assets/starter-house.svg'};
-export function createServer({historyFile=path.join(root,'data/history.json'),tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),autoCollect=false}={}){
+export function createServer({historyFile=path.join(root,'data/history.json'),tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor=createGroheMonitor({root}),autoCollect=false}={}){
  const tibberClients=new Set();
  const publishTibber=status=>{const payload='data: '+JSON.stringify(status)+'\n\n';for(const client of tibberClients){try{client.write(payload);}catch{tibberClients.delete(client);}}};
  const unsubscribeTibber=typeof tibberMonitor.subscribe==='function'?tibberMonitor.subscribe(publishTibber):()=>{};
@@ -47,6 +48,15 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
     console.error('Source status aggregation failed:',error);
     return send(503,JSON.stringify({error:'Source status is temporarily unavailable.'}),'application/json');
    }
+  }
+  if(route==='/api/grohe/status'&&req.method==='GET')return send(200,JSON.stringify(groheMonitor.getStatus()),'application/json');
+  if(route==='/api/grohe/devices'&&req.method==='GET'){
+   const result=await groheMonitor.refresh();
+   return send(200,JSON.stringify({status:groheMonitor.getStatus(),devices:groheMonitor.getDevices(),updated:Boolean(result.updated)}),'application/json');
+  }
+  if(route==='/api/grohe/history'&&req.method==='GET'){
+   const requestedHours=Number(new URL(req.url,'http://localhost').searchParams.get('hours')||24);
+   return send(200,JSON.stringify(groheMonitor.getHistory(Number.isFinite(requestedHours)?requestedHours:24)),'application/json');
   }
   if(route==='/api/cameras')return send(200,JSON.stringify({cameras:getPublicCameras()}),'application/json');
   if(route==='/api/cameras/garage/ptz/status'&&req.method==='GET')return send(200,JSON.stringify(getCameraPtzStatus()),'application/json');
@@ -92,13 +102,14 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
   const file=path.join(root,'public',name);
   try{const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink())return send(404,'Not found.');const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};return send(200,fs.readFileSync(file),types[path.extname(file)]);}catch{return send(404,'Not found.');}
  });
- let collectTimer=null,retentionTimer=null,collecting=false;
+ let collectTimer=null,groheTimer=null,retentionTimer=null,collecting=false,collectingGrohe=false;
  const collectNibe=async()=>{if(collecting)return;collecting=true;try{const payload=await myUplink.fetchPointData();nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}finally{collecting=false;}};
+ const collectGrohe=async()=>{if(collectingGrohe)return;collectingGrohe=true;try{await groheMonitor.refresh();}catch(error){console.error('GROHE history collection failed:',error.message);}finally{collectingGrohe=false;}};
  // Retention cleanup runs independently of provider polling, including during outages.
  retentionTimer=setInterval(()=>{try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
  retentionTimer.unref?.();
- if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();}
- server.on('close',()=>{unsubscribeTibber();for(const client of tibberClients)client.end();tibberClients.clear();if(collectTimer)clearInterval(collectTimer);if(retentionTimer)clearInterval(retentionTimer);tibberMonitor.close();myUplink.close();nibeHistory.close();});
+ if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();collectGrohe();groheTimer=setInterval(collectGrohe,5*60*1000);groheTimer.unref?.();}
+ server.on('close',()=>{unsubscribeTibber();for(const client of tibberClients)client.end();tibberClients.clear();if(collectTimer)clearInterval(collectTimer);if(groheTimer)clearInterval(groheTimer);if(retentionTimer)clearInterval(retentionTimer);tibberMonitor.close();myUplink.close();nibeHistory.close();groheMonitor.close();});
  return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
