@@ -9,6 +9,22 @@ const PING_INTERVAL_MS=60000;
 const PONG_TIMEOUT_MS=10000;
 const encode=value=>Buffer.from(JSON.stringify(value),'utf8').toString('base64');
 
+function safeHandshakeDiagnostic(response,body) {
+  const allowedHeaders=['content-type','server','date','cf-ray','x-request-id','retry-after'];
+  const headers={};
+  for(const name of allowedHeaders) {
+    const value=response.headers?.[name];
+    if(typeof value==='string'&&value.length<=200)headers[name]=value;
+  }
+  const safeBody=String(body||'')
+    .replace(/[\\r\\n\\t]+/g,' ')
+    .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi,'Bearer [REDACTED]')
+    .replace(/("(?:sessionToken|token|password|authorization|clientSecret)"\\s*:\\s*")[^"]*/gi,'$1[REDACTED]')
+    .replace(/([?&](?:token|sessionToken|password)=)[^&\\s]*/gi,'$1[REDACTED]')
+    .slice(0,1200);
+  return `WebSocket handshake rejected (HTTP ${response.statusCode||'unknown'}); headers=${JSON.stringify(headers)}; body=${safeBody||'[empty]'}`;
+}
+
 export function createPlejdGatewayClient({
   getConnectionInfo,
   onStates=()=>{},
@@ -109,7 +125,30 @@ export function createPlejdGatewayClient({
           publishStatus();
         }
       });
+      ws.on('unexpected-response',(request,response)=>{
+        const chunks=[];
+        let size=0;
+        response.on('data',chunk=>{
+          if(size>=4096)return;
+          const part=Buffer.from(chunk).subarray(0,4096-size);
+          chunks.push(part);size+=part.length;
+        });
+        response.on('end',()=>{
+          if(socket!==ws)return;
+          status={...status,connected:false,lastError:safeHandshakeDiagnostic(response,Buffer.concat(chunks).toString('utf8'))};
+          publishStatus();
+          ws.terminate();
+        });
+        response.on('error',error=>{
+          if(socket!==ws)return;
+          status={...status,connected:false,lastError:`WebSocket handshake response could not be read: ${String(error?.message||'unknown error')}`};
+          publishStatus();
+          ws.terminate();
+        });
+        response.resume?.();
+      });
       ws.on('error',error=>{
+
         if(socket===ws)status={...status,lastError:String(error?.message||'Plejd gateway WebSocket error.')};
       });
       ws.on('close',()=>{if(socket===ws)disconnect();});
