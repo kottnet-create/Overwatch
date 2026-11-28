@@ -63,6 +63,12 @@ test('GROHE refresh stores normalized measurements and returns safe device metad
   await monitor.refresh();
   assert.equal(monitor.getHistory(24).count,8,'unchanged provider timestamps are not stored repeatedly');
   assert.equal(history.samples[0].sourceAt,measurementAt);
+
+  monitor.close();
+  const reopened=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe:f.grohe,now:()=>f.now});
+  t.after(()=>reopened.close());
+  await reopened.refresh();
+  assert.equal(reopened.getHistory(24).count,8,'deduplication survives a server restart');
 });
 
 test('GROHE does not report connected or create history when credentials are absent',async t=>{
