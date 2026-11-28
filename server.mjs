@@ -6,6 +6,7 @@ import {readHistory} from './history.mjs';
 import {createTibberMonitor} from './tibber.mjs';
 import {createGroheMonitor} from './grohe-monitor.mjs';
 import {createTapoMonitor} from './tapo-monitor.mjs';
+import {createPlejdMonitor} from './integrations/plejd/plejd-monitor.mjs';
 import {createNordPoolPrices} from './nordpool-prices.mjs';
 import {createMyUplink} from './myuplink.mjs';
 import {createNibeHistory} from './nibe-history.mjs';
@@ -19,7 +20,7 @@ import {getCameraPtzStatus,getCameraPtzDiagnostics,listCameraPresets,moveCamera,
 const root=path.dirname(fileURLToPath(import.meta.url));
 async function readJsonBody(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw new Error('Request body too large.');}if(!raw)return {};const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid request body.');return value;}
 const routes={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.js':'app.js','/model.js':'model.js','/config.js':'config.js','/assets/starter-house.svg':'assets/starter-house.svg'};
-export function createServer({historyFile=path.join(root,'data/history.json'),tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor=createGroheMonitor({root}),tapoMonitor=createTapoMonitor({root}),autoCollect=false}={}){
+export function createServer({historyFile=path.join(root,'data/history.json'),tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor=createGroheMonitor({root}),tapoMonitor=createTapoMonitor({root}),plejdMonitor=createPlejdMonitor(),autoCollect=false}={}){
  const tibberClients=new Set();
  const publishTibber=status=>{const payload='data: '+JSON.stringify(status)+'\n\n';for(const client of tibberClients){try{client.write(payload);}catch{tibberClients.delete(client);}}};
  const unsubscribeTibber=typeof tibberMonitor.subscribe==='function'?tibberMonitor.subscribe(publishTibber):()=>{};
@@ -62,6 +63,11 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
   if(route==='/api/grohe/history'&&req.method==='GET'){
    const requestedHours=Number(new URL(req.url,'http://localhost').searchParams.get('hours')||24);
    return send(200,JSON.stringify(groheMonitor.getHistory(Number.isFinite(requestedHours)?requestedHours:24)),'application/json');
+  }
+  if(route==='/api/plejd/status'&&req.method==='GET')return send(200,JSON.stringify(plejdMonitor.getStatus()),'application/json');
+  if(route==='/api/plejd/devices'&&req.method==='GET'){
+   const result=await plejdMonitor.refresh();
+   return send(result.connected?200:503,JSON.stringify({status:plejdMonitor.getStatus(),inventory:plejdMonitor.getInventory(),updated:Boolean(result.updated)}),'application/json');
   }
   if(route==='/api/tapo/status'&&req.method==='GET')return send(200,JSON.stringify(tapoMonitor.getStatus()),'application/json');
   if(route==='/api/tapo/summary'&&req.method==='GET')return send(200,JSON.stringify(tapoMonitor.getSummary()),'application/json');
