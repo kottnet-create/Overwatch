@@ -74,3 +74,36 @@ Deploying on a NAS or allowing other screens to read it requires a separately de
 - GROHE history queries use the provider measurement timestamp (`source_at`) for their requested time window and include only currently connected, available devices. Disconnected duplicate registrations remain visible in the device inventory but are excluded from current history and summary.
 - The shared measurement store keeps receipt-time filtering as the default for other providers; GROHE opts into source-time filtering explicitly.
 - All endpoints remain read-only. No valve commands or GROHE write routes are exposed.
+
+
+## Tapo P115 energy monitoring
+
+The two configured Tapo P115 plugs are polled directly over the local network by the private server-side adapter. The integration is read-only and does not expose any relay, on/off, reset, or configuration operations.
+
+Configured devices:
+
+- `192.168.20.120` — Avfuktare i grunden
+- `192.168.20.31` — Dator
+
+The two remaining P115 plugs are not configured. Device IPs and labels are currently defined in `tapo-monitor.mjs`.
+
+Configure the Tapo account email and password as `TAPO_USERNAME` and `TAPO_PASSWORD` in the private root `.env` file. Never put credentials in browser files, Git, screenshots, or chat. Restart Overwatch after changing the environment.
+
+The Tapo app's Third-Party Compatibility setting must be enabled for local third-party access on firmware that requires it. The adapter uses the unofficial `tp-link-tapo-connect` Node.js library and attempts local KLAP authentication with legacy fallback. Some newer firmware may use TPAP or otherwise change local authentication; a connection failure must be diagnosed from the actual device/firmware response rather than bypassed.
+
+Polling runs at startup and once per minute. The adapter stores these values in the shared `data/overwatch.sqlite` database:
+
+- Current power: `current_power` from the device, converted from mW to W.
+- Today's energy: `today_energy`, converted from Wh to kWh.
+- Current month's energy: `month_energy`, converted from Wh to kWh.
+
+The P115 energy response does not provide a reliable timezone-qualified measurement timestamp in the normalized fields used here. Therefore `source_at` and `received_at` both represent the local Overwatch poll time; they must not be interpreted as the plug's original sensor timestamp. The 30-day retention policy is shared with the other providers.
+
+Local read-only endpoints:
+
+- `/api/tapo/status`
+- `/api/tapo/devices` (performs a fresh read of both configured plugs)
+- `/api/tapo/summary`
+- `/api/tapo/history?hours=24` (maximum 720 hours)
+
+The Tapo page shows current power, today's energy, monthly energy, connection status, and recent stored measurements. The device's reported on/off state is displayed for context only; Overwatch cannot change it.
