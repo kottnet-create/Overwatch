@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createTapoMonitor} from '../tapo-monitor.mjs';
+
+function fixture(){
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'overwatch-tapo-'));
+  const dbPath=path.join(root,'overwatch.sqlite');
+  const now=Date.parse('2026-11-28T12:00:00.000Z');
+  const calls=[];
+  const deviceFactory=async ip=>{
+    calls.push(ip);
+    return {
+      getDeviceInfo:async()=>({device_on:1,overheated:false,fw_ver:'1.2.3',hw_ver:'1.0'}),
+      getEnergyUsage:async()=>({current_power:123456,today_energy:2450,month_energy:12345}),
+    };
+  };
+  return {root,dbPath,now,calls,deviceFactory};
+}
+
+test('Tapo P115 polling stores normalized power and energy in the shared SQLite history',async t=>{
+  const f=fixture();
+  const monitor=createTapoMonitor({
+    root:f.root,dbPath:f.dbPath,now:()=>f.now,username:'test@example.com',password:'not-a-real-password',
+    deviceFactory:f.deviceFactory,
+  });
+  t.after(()=>{monitor.close();fs.rmSync(f.root,{recursive:true,force:true});});
+  const result=await monitor.refresh();
+  assert.equal(result.updated,true);
+  assert.equal(result.connectedCount,2);
+  assert.deepEqual(f.calls,['192.168.20.120','192.168.20.31']);
+  assert.equal(monitor.getStatus().connected,true);
+  assert.equal(monitor.getStatus().readOnly,true);
+  const devices=monitor.getSummary().devices;
+  assert.equal(devices[0].name,'Avfuktare i grunden');
+  assert.equal(devices[0].currentPowerW,123.456);
+  assert.equal(devices[0].todayEnergyKwh,2.45);
+  assert.equal(devices[0].monthEnergyKwh,12.345);
+  assert.equal(devices[1].name,'Dator');
+  assert.equal(monitor.getHistory(24).count,6);
+  assert.ok(monitor.getHistory(24).samples.every(row=>row.unit==='W'||row.unit==='kWh'));
+});
+
+test('Tapo reports partial device failures without blocking the other plug',async t=>{
+  const f=fixture();
+  const monitor=createTapoMonitor({
+    root:f.root,dbPath:f.dbPath,now:()=>f.now,username:'test@example.com',password:'not-a-real-password',
+    deviceFactory:async ip=>{
+      if(ip==='192.168.20.120')throw new Error('Connection refused');
+      return {getDeviceInfo:async()=>({device_on:0}),getEnergyUsage:async()=>({current_power:0,today_energy:0,month_energy:0})};
+    },
+  });
+  t.after(()=>{monitor.close();fs.rmSync(f.root,{recursive:true,force:true});});
+  const result=await monitor.refresh();
+  assert.equal(result.connectedCount,1);
+  assert.equal(monitor.getDevices()[0].connected,false);
+  assert.equal(monitor.getDevices()[1].connected,true);
+  assert.equal(monitor.getHistory(24).count,3);
+});
+
+test('Tapo remains unconfigured and does not create a database without credentials',async t=>{
+  const f=fixture();
+  const monitor=createTapoMonitor({root:f.root,dbPath:f.dbPath,now:()=>f.now,deviceFactory:f.deviceFactory});
+  t.after(()=>{monitor.close();fs.rmSync(f.root,{recursive:true,force:true});});
+  const result=await monitor.refresh();
+  assert.equal(result.updated,false);
+  assert.equal(monitor.getStatus().configured,false);
+  assert.equal(monitor.getStatus().readOnly,true);
+  assert.equal(fs.existsSync(f.dbPath),false);
+});
