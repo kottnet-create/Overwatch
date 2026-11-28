@@ -17,10 +17,10 @@ function safeHandshakeDiagnostic(response,body) {
     if(typeof value==='string'&&value.length<=200)headers[name]=value;
   }
   const safeBody=String(body||'')
-    .replace(/[\\r\\n\\t]+/g,' ')
-    .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi,'Bearer [REDACTED]')
-    .replace(/("(?:sessionToken|token|password|authorization|clientSecret)"\\s*:\\s*")[^"]*/gi,'$1[REDACTED]')
-    .replace(/([?&](?:token|sessionToken|password)=)[^&\\s]*/gi,'$1[REDACTED]')
+    .replace(/[\r\n\t]+/g,' ')
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi,'Bearer [REDACTED]')
+    .replace(/("(?:sessionToken|token|password|authorization|clientSecret)"\s*:\s*")[^"]*/gi,'$1[REDACTED]')
+    .replace(/([?&](?:token|sessionToken|password)=)[^&\s]*/gi,'$1[REDACTED]')
     .slice(0,1200);
   return `WebSocket handshake rejected (HTTP ${response.statusCode||'unknown'}); headers=${JSON.stringify(headers)}; body=${safeBody||'[empty]'}`;
 }
