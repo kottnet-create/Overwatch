@@ -4,8 +4,7 @@ import {mapPlejdSite} from '../../integrations/plejd/plejd-mapper.mjs';
 import {PlejdCloudError} from '../../integrations/plejd/errors.mjs';
 
 const realisticSite = () => ({
-  siteId: 'site-1',
-  title: 'Hemma',
+  site: {siteId: 'site-1', title: 'Hemma'},
   plejdMesh: {
     cryptoKey: 'secret-crypto-key',
     meshKey: 'secret-mesh-key',
@@ -55,7 +54,7 @@ test('maps the real getSiteById shape, multiple outputs and GWY-01 without expos
 });
 
 test('rejects malformed site data instead of reporting an empty installation', () => {
-  assert.throws(() => mapPlejdSite({siteId: 'site-1'}), PlejdCloudError);
+  assert.throws(() => mapPlejdSite({site: {siteId: 'site-1'}}), PlejdCloudError);
   assert.throws(() => mapPlejdSite({devices: []}), PlejdCloudError);
 });
 
