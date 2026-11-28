@@ -94,6 +94,17 @@ The database location can be changed with `OVERWATCH_DB_PATH` in `.env`, for exa
 
 The history API is local-only: `/api/myuplink/history?hours=24` (up to 720 hours) and `/api/myuplink/history/latest`.
 
+## GROHE Sense / Sense Guard monitoring
+
+The private server-side GROHE adapter is read-only. After connecting the account with the local GROHE login tool, the server discovers Sense Guard and Sense devices and records supported measurements in the shared `data/overwatch.sqlite` database. Collection runs at startup and every five minutes; measurement timestamps from GROHE are preserved and unchanged source readings are not inserted repeatedly. History retention is 30 days.
+
+Local API endpoints:
+- `/api/grohe/status`
+- `/api/grohe/devices` (refreshes the account snapshot)
+- `/api/grohe/history?hours=24` (up to 720 hours)
+
+Authentication tokens are stored under the ignored `data/` directory. Never commit or share `data/grohe-auth.json`, `.env`, tokens or cookies. The integration does not expose valve or other device-control operations. See [the GROHE connection notes](docs/CONNECTIONS.md).
+
 ## Make it look like your home
 
 Edit `public/config.js` in a text editor. Change the title and building labels. Keep passwords and tokens out of this file.
