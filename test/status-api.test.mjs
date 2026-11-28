@@ -48,15 +48,15 @@ test('GET /api/status aggregates provider states without exposing credentials', 
     const response = await fetch('http://127.0.0.1:'+server.address().port+'/api/status');
     const body = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(body.sources.length, 3);
+    assert.equal(body.sources.length, 4);
     assert.deepEqual(body.sources.map(source => source.provider), [
-      'Tibber', 'myUplink / NIBE', 'Nord Pool (Spotpris.nu)',
+      'Tibber', 'myUplink / NIBE', 'Nord Pool (Spotpris.nu)', 'GROHE Sense / Guard',
     ]);
     assert.equal(body.sources[0].usable, true);
     assert.equal(body.sources[1].connection, 'unknown');
     assert.equal(body.sources[1].usable, false);
     assert.equal(body.sources[2].usable, true);
-    assert.equal(body.summary.total, 3);
+    assert.equal(body.summary.total, 4);
     const serialized = JSON.stringify(body);
     assert.equal(serialized.includes('access_token'), false);
     assert.equal(serialized.includes('refresh_token'), false);
