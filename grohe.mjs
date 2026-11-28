@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 
 const BASE = 'https://idp2-apigw.cloud.grohe.com';
@@ -34,11 +34,24 @@ export function createGrohe({root=process.cwd(),fetchImpl=fetch}={}) {
     try { fs.unlinkSync(file); } catch {}
   }
 
-  function cookies(response) {
+  function cookieValues(response) {
     const values=typeof response.headers.getSetCookie==='function'
       ?response.headers.getSetCookie()
       :[response.headers.get('set-cookie')||''];
-    return values.map(value=>value.split(';')[0]).filter(Boolean).join('; ');
+    return values.map(value=>value.split(';')[0]).filter(Boolean);
+  }
+
+  function mergeCookies(current,response) {
+    const jar=new Map();
+    for(const value of current.split(';').map(value=>value.trim()).filter(Boolean)) {
+      const index=value.indexOf('=');
+      if(index>0) jar.set(value.slice(0,index),value.slice(index+1));
+    }
+    for(const value of cookieValues(response)) {
+      const index=value.indexOf('=');
+      if(index>0) jar.set(value.slice(0,index),value.slice(index+1));
+    }
+    return [...jar].map(([name,value])=>name+'='+value).join('; ');
   }
 
   function decodeHtml(value) {
@@ -93,57 +106,86 @@ export function createGrohe({root=process.cwd(),fetchImpl=fetch}={}) {
       throw new Error('GROHE_USERNAME or GROHE_PASSWORD is missing.');
     }
 
-    const page=await fetchImpl(LOGIN,{
+    let pageUrl=LOGIN;
+    let page=await fetchImpl(pageUrl,{
       method:'GET',
       redirect:'manual',
       headers:{Accept:'text/html,application/json'}
     });
+    let cookie=mergeCookies('',page);
 
-    let cookie=cookies(page);
-    let tokenUrl='';
-
-    if(page.status===200) {
-      const html=await page.text();
-      const match=html.match(/action\s*=\s*["']([^"']+)["']/i);
-      if(!match) throw new Error('GROHE login form was not found.');
-
-      const action=decodeHtml(match[1]);
-      const form=new URLSearchParams();
-      form.set('username',username());
-      form.set('password',password());
-
-      const result=await fetchImpl(action,{
-        method:'POST',
+    // GROHE may first redirect /oidc/login to its SSO authorization endpoint.
+    // Follow only same-origin redirects so the session cookies reach the login form.
+    for(let redirects=0;[301,302,303,307,308].includes(page.status);redirects++) {
+      if(redirects>=5) {
+        throw new Error('GROHE login redirected too many times.');
+      }
+      const location=page.headers.get('location');
+      if(!location) {
+        throw new Error('GROHE login redirect did not include a location.');
+      }
+      const nextUrl=new URL(location,pageUrl);
+      if(nextUrl.origin!==BASE) {
+        throw new Error('GROHE returned an unexpected login redirect.');
+      }
+      pageUrl=nextUrl.toString();
+      page=await fetchImpl(pageUrl,{
+        method:'GET',
         redirect:'manual',
         headers:{
-          Cookie:cookie,
-          'Content-Type':'application/x-www-form-urlencoded',
-          Accept:'text/html'
-        },
-        body:form
+          Accept:'text/html,application/json',
+          ...(cookie?{Cookie:cookie}:{})
+        }
       });
+      cookie=mergeCookies(cookie,page);
+    }
 
-      cookie=[cookie,cookies(result)].filter(Boolean).join('; ');
-      tokenUrl=result.headers.get('location')||'';
-
-      if(!tokenUrl) {
-        throw new Error('GROHE login was not accepted (HTTP '+result.status+').');
-      }
-    } else if(page.status===302||page.status===303) {
-      tokenUrl=page.headers.get('location')||'';
-    } else {
+    if(page.status!==200) {
       throw new Error('GROHE login page failed (HTTP '+page.status+').');
     }
 
-    tokenUrl=tokenUrl.replace(/^ondus:\/\//i,'https://');
-    if(!tokenUrl.startsWith('https://idp2-apigw.cloud.grohe.com/')) {
-      throw new Error('GROHE returned an unexpected login redirect.');
+    const html=await page.text();
+    const match=html.match(/action\\s*=\\s*["']([^"']+)["']/i);
+    if(!match) {
+      throw new Error('GROHE login form was not found.');
+    }
+
+    const action=new URL(decodeHtml(match[1]),pageUrl);
+    if(action.origin!==BASE) {
+      throw new Error('GROHE returned an unexpected login form action.');
+    }
+
+    const form=new URLSearchParams();
+    form.set('username',username());
+    form.set('password',password());
+
+    const result=await fetchImpl(action.toString(),{
+      method:'POST',
+      redirect:'manual',
+      headers:{
+        ...(cookie?{Cookie:cookie}:{}),
+        'Content-Type':'application/x-www-form-urlencoded',
+        Accept:'text/html'
+      },
+      body:form
+    });
+
+    cookie=mergeCookies(cookie,result);
+    let tokenUrl=result.headers.get('location')||'';
+    if(!tokenUrl) {
+      throw new Error('GROHE login was not accepted (HTTP '+result.status+').');
+    }
+
+    tokenUrl=tokenUrl.replace(/^ondus:\/\\//i,'https://');
+    const parsedTokenUrl=new URL(tokenUrl);
+    if(parsedTokenUrl.origin!==BASE||parsedTokenUrl.pathname!=='/v3/iot/oidc/token') {
+      throw new Error('GROHE returned an unexpected token redirect.');
     }
 
     const tokenUrlInfo=new URL(tokenUrl);
-    const cookieNames=[...new Set(cookie.split(';')
+    const cookieNames=cookie.split(';')
       .map(value=>value.trim().split('=')[0])
-      .filter(Boolean))];
+      .filter(Boolean);
 
     console.log('GROHE token request:',{
       host:tokenUrlInfo.host,
