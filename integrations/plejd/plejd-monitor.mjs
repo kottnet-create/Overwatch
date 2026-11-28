@@ -1,15 +1,8 @@
-import {createHash} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {fetchPlejdGatewayContext} from './plejd-cloud.mjs';
 import {mapPlejdSite} from './plejd-mapper.mjs';
 import {createPlejdGatewayClient} from './plejd-gateway-client.mjs';
 
-function stableClientId(siteId) {
-  const bytes=createHash('sha256').update('overwatch-plejd:'+siteId).digest().subarray(0,16);
-  bytes[6]=(bytes[6]&0x0f)|0x50;
-  bytes[8]=(bytes[8]&0x3f)|0x80;
-  const hex=bytes.toString('hex');
-  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
-}
 
 export function createPlejdMonitor({env=process.env,fetchImpl=fetch,WebSocketImpl,now=()=>new Date().toISOString()}={}) {
   let inventory=null;
@@ -37,7 +30,7 @@ export function createPlejdMonitor({env=process.env,fetchImpl=fetch,WebSocketImp
         sessionToken:gatewayContext.sessionToken,
         siteId:inventory.site.id,
         resourceSetId:gatewayContext.resourceSetId,
-        clientId:stableClientId(inventory.site.id),
+        clientId:randomUUID(),
       };
     },
     WebSocketImpl,
