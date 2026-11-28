@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createGroheMonitor} from '../grohe-monitor.mjs';
+
+function fixture(){
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'overwatch-grohe-monitor-'));
+  const dbPath=path.join(root,'data','test.sqlite');
+  const now=Date.parse('2026-11-28T12:00:00.000Z');
+  const measurementAt='2026-11-28T11:59:00.000Z';
+  const grohe={
+    status:()=>({configured:true,connected:true,readOnly:true}),
+    getDashboard:async()=>({locations:[{id:'private-location-id'}]}),
+    getRooms:async()=>[{id:'private-room-id',name:'Kök'}],
+    getAppliances:async()=>[
+      {appliance_id:'private-sense-id',name:'Mina Sense',type:101},
+      {appliance_id:'private-guard-id',name:'Mina Guard',type:103},
+    ],
+    getDetails:async(_location,_room,id)=>({
+      data_latest:{measurement:id==='private-sense-id'
+        ?{battery:100,humidity:54,temperature:21.5,timestamp:measurementAt}
+        :{flowrate:1.2,pressure:2.1,temperature_guard:18.4,timestamp:measurementAt}},
+      notifications:id==='private-sense-id'?[{category:20,type:92,timestamp:measurementAt,is_read:false}]:[],
+    }),
+    getApplianceStatus:async()=>[{type:'connection',value:1},{type:'battery',value:100}],
+    close(){},
+  };
+  return {root,dbPath,now,grohe};
+}
+
+test('GROHE refresh stores normalized measurements and returns safe device metadata',async t=>{
+  const f=fixture();
+  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  const monitor=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe:f.grohe,now:()=>f.now});
+  t.after(()=>monitor.close());
+
+  const result=await monitor.refresh();
+  assert.equal(result.updated,true);
+  assert.equal(result.deviceCount,2);
+  assert.equal(monitor.getStatus().connected,true);
+  assert.equal(monitor.getStatus().readOnly,true);
+
+  const devices=monitor.getDevices();
+  assert.deepEqual(devices.map(device=>device.kind),['sense','guard']);
+  assert.equal(devices[0].room,'Kök');
+  assert.equal(devices[0].notifications[0].type,92);
+  assert.equal(devices[0].status.connection,1);
+
+  const serialized=JSON.stringify(devices);
+  assert.equal(serialized.includes('private-location-id'),false);
+  assert.equal(serialized.includes('private-room-id'),false);
+  assert.equal(serialized.includes('private-sense-id'),false);
+  assert.equal(serialized.includes('private-guard-id'),false);
+
+  const history=monitor.getHistory(24);
+  assert.equal(history.count,6);
+  assert.ok(history.samples.some(row=>row.parameterId==='humidity'&&row.value===54&&row.unit==='%'));
+  assert.ok(history.samples.some(row=>row.parameterId==='flowrate'&&row.value===1.2&&row.unit==='L/min'));
+  assert.equal(history.samples[0].sourceAt,measurementAt);
+});
+
+test('GROHE does not report connected or create history when credentials are absent',async t=>{
+  const f=fixture();
+  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  const grohe={...f.grohe,status:()=>({configured:false,connected:false,readOnly:true})};
+  const monitor=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe,now:()=>f.now});
+  t.after(()=>monitor.close());
+
+  const result=await monitor.refresh();
+  assert.equal(result.updated,false);
+  assert.equal(monitor.getStatus().configured,false);
+  assert.equal(monitor.getStatus().connected,false);
+  assert.equal(monitor.getHistory().count,0);
+  assert.equal(fs.existsSync(f.dbPath),false);
+});
+
+test('GROHE stale source timestamps are preserved rather than refreshed to poll time',async t=>{
+  const f=fixture();
+  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  const old='2026-06-14T00:00:00.000Z';
+  const grohe={...f.grohe,getDetails:async()=>({data_latest:{measurement:{
+    battery:100,humidity:40,temperature:20,timestamp:old,
+  }}})};
+  const monitor=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe,now:()=>f.now});
+  t.after(()=>monitor.close());
+
+  await monitor.refresh();
+  const history=monitor.getHistory(720);
+  assert.equal(history.count,3);
+  assert.ok(history.samples.every(row=>row.sourceAt===old));
+  assert.ok(history.samples.every(row=>row.receivedAt===new Date(f.now).toISOString()));
+});
