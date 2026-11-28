@@ -491,3 +491,30 @@ A fresh read-only myUplink point catalogue confirmed parameter ID `41778` (`Aktu
 - NIBE compressor frequency is verified on parameter 41778 and should not be changed while developing energy-flow functionality.
 
 Next: continue with provider-neutral energy-flow readiness and data-quality diagnostics, without wiring unverified Huawei/Emaldo data into calculations or changing working NIBE/Tibber collection.
+
+## GROHE read-only backend integration — 2026-11-28
+
+Work is being developed on the dedicated branch `feature/grohe-water-monitoring`; `main` is unchanged.
+
+Implemented in this branch:
+- Added `grohe-monitor.mjs`, which discovers locations, rooms and appliances dynamically through the existing authenticated GROHE client.
+- Appliance type 103 is classified as Sense Guard and type 101 as Sense. Account-specific device IDs are hashed before persistence and API output.
+- Added read-only local endpoints: `GET /api/grohe/status`, `GET /api/grohe/devices`, and `GET /api/grohe/history?hours=24` (maximum 720 hours).
+- Server-side collection runs at startup and every five minutes when the server is started in its normal auto-collect mode.
+- Current numeric measurements are stored in the shared SQLite database with the original GROHE measurement timestamp and a separate Overwatch receipt timestamp. Repeated polls with an unchanged source timestamp are skipped.
+- Current mapping: Guard flow rate, pressure, system temperature and latest withdrawal; Sense temperature, humidity and battery. Unit labels are normalized for the dashboard/history API.
+- Device status and notification summaries are returned without raw appliance IDs, serial numbers, installer details, address data or the API's command object.
+- No GROHE write/control methods or routes have been added. The existing GROHE client remains GET-only for device data; its authentication flow is separate.
+
+Tests added:
+- `test/grohe-monitor.test.mjs`: device discovery, identifier redaction, measurement persistence, withdrawal mapping, stale timestamp preservation, deduplication and unconfigured behavior.
+- `test/grohe-server.test.mjs`: read-only routes and rejection of write methods.
+
+Verification still required on the user's Windows checkout:
+1. Pull the latest `feature/grohe-water-monitoring` commits.
+2. Run `npm.cmd test`.
+3. Start Overwatch and check `/api/grohe/status`, `/api/grohe/devices` and `/api/grohe/history?hours=24`.
+4. Confirm the mapped units against the GROHE app and verify that Sense stale data remains stale.
+5. Only after these checks, add the GROHE cards/history to the browser UI.
+
+Important: the GROHE Sense may report less frequently than the Guard. A successful cloud/API poll does not prove that the physical sensor has recently reported. Use the measurement timestamp for freshness, not the time Overwatch polled the API.
