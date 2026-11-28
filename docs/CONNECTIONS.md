@@ -48,7 +48,8 @@ GROHE is connected directly by the private server-side adapter. The integration 
 - Repeated polling of an unchanged provider timestamp is not written as a new measurement. This is important for Sense, which may report less frequently than the Guard.
 - Device identifiers are hashed before they are stored or returned by the monitoring API. Serial numbers, installer details, addresses and command objects are not exposed.
 - The current measurement mapping is Guard flow rate (L/min), pressure (bar), system temperature (°C), latest withdrawal (L and L/min), and Sense temperature (°C), humidity (%) and battery (%). GROHE's API does not provide unit labels with these numeric fields; the mapping follows the device field definitions and must be checked against the GROHE app when validating readings.
-- The local read-only endpoints are `/api/grohe/status`, `/api/grohe/devices` and `/api/grohe/history?hours=24` (maximum 720 hours).
+- The local read-only endpoints are `/api/grohe/status`, `/api/grohe/devices` and `/api/grohe/history?hours=24` (maximum 720 hours). GROHE is also included in the provider summary at `/api/status`.
+- Provider connectivity and device-data freshness are assessed independently. Guard readings use a 30-minute freshness threshold; Sense readings use 48 hours because the battery-powered sensor can report less frequently. These are monitoring thresholds, not a claim that every device always reports on that schedule.
 
 No valve, command, configuration or firmware operations are exposed. Do not add POST, PUT, PATCH or DELETE requests to GROHE. A device can remain registered while its measurement timestamp is stale; show data freshness separately from account registration and API connectivity.
 
