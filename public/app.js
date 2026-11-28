@@ -277,7 +277,7 @@ function renderConnectionStatus(){
  if(target){const live=Boolean(tibberLive&&tibberLive.latest);target.className='tibber-state'+(live?' online':' offline');target.textContent=live?'CONNECTED · LIVE':'NOT CONNECTED';}
  if(detail)detail.textContent=$('tibber-detail')?.textContent||'Waiting for Tibber status.';
  const tapoTarget=$('connection-tapo-status'),tapoDetail=$('connection-tapo-detail');
- if(tapoTarget){const count=tapoStatus?.connectedCount??0,total=tapoStatus?.deviceCount??2;const connected=Boolean(tapoStatus?.connected);tapoTarget.className='tibber-state'+(connected?' online':' offline');tapoTarget.textContent=connected?'CONNECTED':'CONNECTED '+count+'/'+total;}
+ if(tapoTarget){const count=tapoStatus?.connectedCount??0,total=tapoStatus?.deviceCount??2;const connected=Boolean(tapoStatus?.connected);tapoTarget.className='tibber-state'+(connected?' online':' offline');tapoTarget.textContent=connected?'CONNECTED':count+'/'+total+' ONLINE';}
  if(tapoDetail)tapoDetail.textContent=tapoStatus?.lastError||tapoDevices.map(device=>device.name+': '+(device.connected?'ansluten':'frånkopplad')).join(' · ')||'Väntar på lokal status från Tapo-uttagen.';
 }
 async function ptzRequest(path,body={},method='POST'){
