@@ -343,7 +343,7 @@ function renderGrohePage(){
  const guard=groheDevices.find(device=>device.kind==='guard'&&Number(device.status?.connection)===1)||groheDevices.find(device=>device.kind==='guard');
  const sense=groheDevices.find(device=>device.kind==='sense'&&Number(device.status?.connection)===1)||groheDevices.find(device=>device.kind==='sense');
  const setState=(id,device)=>{const el=$(id);el.className='tibber-state'+(device?.status?.connection===1?' online':' offline');el.textContent=device?.status?.connection===1?'ANSLUTEN':device?'FRÅNKOPPLAD':'SAKNAS';};
- setState('grohe-guard-status',guard);setState('grohe-sense-status',sense);
+ setState('grohe-guard-status',guard);setState('grohe-sense-status',sense);\n $('grohe-guard-name').textContent=guard?.name||'Sense Guard';$('grohe-sense-name').textContent=sense?.name||'Sense';
  const summary=groheSummary||{};
  $('grohe-flowrate').textContent=summary.currentFlowrate===null||summary.currentFlowrate===undefined?'—':groheNumber(summary.currentFlowrate)+' L/min';
  $('grohe-pressure').textContent=summary.pressure===null||summary.pressure===undefined?'—':groheNumber(summary.pressure)+' bar';
