@@ -43,7 +43,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
      assessTibberSource(tibberMonitor.getStatus()),
      assessNibeSource({accountStatus,latestMeasurements:nibeHistory.getLatest()}),
      assessNordPoolSource(nordPoolPrices.getStatus()),
-     assessGroheSource({groheStatus:groheMonitor.getStatus(),devices:groheMonitor.getDevices(),historySamples:groheMonitor.getHistory(24).samples})
+     assessGroheSource({groheStatus:groheMonitor.getStatus(),devices:groheMonitor.getDevices(),historySamples:groheMonitor.getHistory(24).samples}),\n     (()=>{const status=tapoMonitor.getStatus();return {provider:'Tapo',configured:status.configured,connected:status.connected,readOnly:true,usable:status.connected,detail:status.lastError||`${status.connectedCount}/${status.deviceCount} local plugs connected`};})()
     ];
     const counts={usable:sources.filter(source=>source.usable).length,attention:sources.filter(source=>!source.usable).length,total:sources.length};
     return send(200,JSON.stringify({generatedAt:new Date().toISOString(),summary:counts,sources}),'application/json');
