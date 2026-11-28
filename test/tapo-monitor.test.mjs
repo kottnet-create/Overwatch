@@ -70,3 +70,18 @@ test('Tapo remains unconfigured and does not create a database without credentia
   assert.equal(monitor.getStatus().readOnly,true);
   assert.equal(fs.existsSync(f.dbPath),false);
 });
+
+test('Tapo does not turn missing energy fields into zero measurements',async t=>{
+  const f=fixture();
+  const monitor=createTapoMonitor({
+    root:f.root,dbPath:f.dbPath,now:()=>f.now,username:'test@example.com',password:'not-a-real-password',
+    deviceFactory:async()=>({getDeviceInfo:async()=>({device_on:1}),getEnergyUsage:async()=>({
+      current_power:null,today_energy:undefined,month_energy:'',
+    })}),
+  });
+  t.after(()=>{monitor.close();fs.rmSync(f.root,{recursive:true,force:true});});
+  await monitor.refresh();
+  assert.equal(monitor.getHistory(24).count,0);
+  assert.equal(monitor.getSummary().devices[0].currentPowerW,null);
+  assert.equal(monitor.getSummary().devices[0].todayEnergyKwh,null);
+});
