@@ -26,6 +26,10 @@ function fixture(){
       notifications:id==='private-sense-id'?[{category:20,type:92,timestamp:measurementAt,is_read:false}]:[],
     }),
     getApplianceStatus:async()=>[{type:'connection',value:1},{type:'battery',value:100}],
+    getAggregatedData:async()=>({data:{withdrawals:[
+      {date:'2026-11-28',waterconsumption:12.5},
+      {date:'2026-11-27',waterconsumption:8},
+    ]}}),
     close(){},
   };
   return {root,dbPath,now,measurementAt,grohe};
@@ -58,6 +62,12 @@ test('GROHE refresh stores normalized measurements and returns safe device metad
 
   const history=monitor.getHistory(24);
   assert.equal(history.count,8);
+  const summary=monitor.getSummary();
+  assert.equal(summary.waterTodayLiters,12.5);
+  assert.equal(summary.currentFlowrate,1.2);
+  assert.equal(summary.pressure,2.1);
+  assert.equal(summary.readOnly,true);
+  assert.equal(summary.dailyWaterAvailable,true);
   assert.ok(history.samples.some(row=>row.parameterId==='humidity'&&row.value===54&&row.unit==='%'));
   assert.ok(history.samples.some(row=>row.parameterId==='flowrate'&&row.value===1.2&&row.unit==='L/min'));
   assert.ok(history.samples.some(row=>row.parameterId==='withdrawal.waterconsumption'&&row.value===2.5&&row.unit==='L'));
@@ -107,4 +117,27 @@ test('GROHE stale source timestamps are preserved rather than refreshed to poll 
   assert.equal(history.count,3);
   assert.ok(history.samples.every(row=>row.sourceAt===old));
   assert.ok(history.samples.every(row=>row.receivedAt===new Date(f.now).toISOString()));
+});
+
+
+test('GROHE history excludes disconnected devices while keeping them in device inventory',async t=>{
+  const f=fixture();
+  const monitors=[];
+  t.after(()=>{for(const item of monitors.reverse())item.close();fs.rmSync(f.root,{recursive:true,force:true});});
+  const grohe={
+    ...f.grohe,
+    getAppliances:async()=>[{appliance_id:'old-guard-id',name:'MITT GUARD',type:103}],
+    getDetails:async()=>({data_latest:{measurement:{
+      flowrate:0,pressure:2.4,temperature_guard:14,timestamp:f.measurementAt,
+    }}}),
+    getApplianceStatus:async()=>[{type:'connection',value:0}],
+  };
+  const monitor=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe,now:()=>f.now});
+  monitors.push(monitor);
+  await monitor.refresh();
+  assert.equal(monitor.getDevices().length,1);
+  assert.equal(monitor.getDevices()[0].name,'MITT GUARD');
+  assert.equal(monitor.getDevices()[0].status.connection,0);
+  assert.equal(monitor.getHistory(24).count,0);
+  assert.equal(monitor.getSummary().guardConnected,false);
 });
