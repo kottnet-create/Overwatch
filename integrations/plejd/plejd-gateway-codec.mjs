@@ -25,8 +25,8 @@ export function parsePlejdMeshStateReply(report) {
   if (report?.controlType !== 'MeshStateReply') return [];
   const states = [];
   for (const [key, value] of Object.entries(report)) {
-    if (key === 'controlType' || !/^\\d+$/.test(key) || typeof value !== 'string') continue;
-    const match = /^(0|1),(\\d+)$/.exec(value);
+    if (key === 'controlType' || !/^\d+$/.test(key) || typeof value !== 'string') continue;
+    const match = /^(0|1),(\d+)$/.exec(value);
     if (!match) continue;
     const rawLevel = Number(match[2]);
     if (!Number.isSafeInteger(rawLevel) || rawLevel > 0xffff) continue;
