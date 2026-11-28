@@ -519,3 +519,16 @@ Verification still required on the user's Windows checkout:
 5. Only after these checks, add the GROHE cards/history to the browser UI.
 
 Important: the GROHE Sense may report less frequently than the Guard. A successful cloud/API poll does not prove that the physical sensor has recently reported. Use the measurement timestamp for freshness, not the time Overwatch polled the API.
+
+
+## GROHE overview and dedicated page — 2026-11-28
+
+Added the first GROHE presentation layer on `feature/grohe-water-monitoring`:
+- Overview water card shows today's total consumption, latest flow rate, pressure, latest withdrawal, and a seven-day daily-consumption chart.
+- Dedicated GROHE page shows Guard and Sense status/readings, daily water history, and recent locally stored measurements.
+- Added read-only `GET /api/grohe/summary` for the daily aggregated withdrawal summary and latest Guard/Sense values.
+- Daily totals use the active connected Guard's aggregated API data, with Europe/Stockholm calendar-day boundaries.
+- GROHE history now filters by provider measurement timestamp and excludes disconnected/unavailable device registrations. The old duplicate Guard remains visible in the device inventory.
+- Shared measurement-store history defaults to receipt-time filtering so Tibber and NIBE collection semantics are unchanged.
+- Local Windows test execution and browser verification are pending. Pull the branch and run `npm.cmd test`; then restart Overwatch and verify the overview and GROHE page.
+- GROHE remains read-only. No valve control or other GROHE write operations were added.
