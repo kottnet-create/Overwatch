@@ -17,6 +17,13 @@ export function createPlejdMonitor({env=process.env,fetchImpl=fetch,WebSocketImp
   let lastCheckedAt=null;
   let gatewayContext=null;
   const configured=Boolean(env.PLEJD_USERNAME&&env.PLEJD_PASSWORD);
+  const mergeLiveStates=next=>{
+    const live=new Map(gatewayClient.getStates().map(state=>[state.address,state]));
+    return {...next,devices:next.devices.map(device=>{
+      const state=device.address===null?null:live.get(device.address);
+      return state?{...device,on:state.on,level:state.level}:device;
+    })};
+  };
   const gatewayClient=createPlejdGatewayClient({
     getConnectionInfo:async()=>{
       if(!configured)throw new Error('Plejd credentials are not configured in the local .env file.');
@@ -79,7 +86,7 @@ export function createPlejdMonitor({env=process.env,fetchImpl=fetch,WebSocketImp
           fetchImpl,mapSite:mapPlejdSite,
         });
         gatewayContext=context;
-        inventory=context.inventory;
+        inventory=mergeLiveStates(context.inventory);
         lastError=null;
         lastCheckedAt=now();
         return {updated:true,connected:true};
