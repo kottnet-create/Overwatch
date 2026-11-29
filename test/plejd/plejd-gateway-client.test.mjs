@@ -55,6 +55,28 @@ test('applies live output updates and preserves a known level for state-only mes
 });
 
 
+test('records bounded, redacted diagnostics for decoded and ignored gateway messages',async()=>{
+  const client=createPlejdGatewayClient({
+    getConnectionInfo:async()=>({sessionToken:'x',siteId:'s',resourceSetId:'r',clientId:'c'}),
+    WebSocketImpl:FakeWebSocket,pingIntervalMs:60000,
+  });
+  client.start();await new Promise(resolve=>setImmediate(resolve));
+  const ws=FakeWebSocket.latest;ws.open();
+  ws.message({raw:Buffer.from([0,0x98,0,3,1,0,180,...Array(16).fill(0)]).toString('base64'),index:13},'mesh.out');
+  ws.message({controlType:'PrivateTokenShouldNotAppear',other:'secret'},'control.out');
+  const events=client.getDiagnostics();
+  assert.equal(events.length,2);
+  assert.deepEqual(events[0],{
+    at:events[0].at,topic:'mesh.out',controlType:null,index:13,command:'0x0098',
+    decodedType:'outputState',address:13,on:true,level:180,statesCount:null,ignoredReason:null,
+  });
+  assert.equal(events[1].topic,'control.out');
+  assert.equal(events[1].decodedType,null);
+  assert.equal(events[1].ignoredReason,'unsupported-or-malformed-message');
+  assert.doesNotMatch(JSON.stringify(events),/PrivateTokenShouldNotAppear|secret/);
+  client.stop();
+});
+
 test('captures safe details from a rejected WebSocket handshake',async()=>{
   const client=createPlejdGatewayClient({
     getConnectionInfo:async()=>({sessionToken:'secret-token',siteId:'s',resourceSetId:'r',clientId:'c'}),
