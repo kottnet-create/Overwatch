@@ -7,7 +7,7 @@ const value=(n,unit='W')=>Number.isFinite(n)?(unit==='W'?(n/1000).toFixed(2):uni
 const unitLabel=unit=>unit==='W'?'kW':unit;
 const powerDisplay=n=>Number.isFinite(n)?(Math.abs(n)<1000?Math.round(n)+' W':(n/1000).toFixed(2)+' kW'):'—';
 function message(s){text('message',s);}
-function show(next){view=['overview','thermal','grohe','history','connections','cameras','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Home, in view.',thermal:'Heating, understood.',grohe:'Water and indoor climate.',history:'A little perspective.',connections:'Your connected systems.',cameras:'Tapo / Smart devices.',connect:'Make it yours.'})[view]);render();}
+function show(next){view=['overview','thermal','grohe','history','connections','cameras','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Home, in view.',thermal:'Heating, understood.',grohe:'Water and indoor climate.',history:'A little perspective.',connections:'Your connected systems.',cameras:'Tapo / Smart devices.',connect:'Make it yours.'})[view]);render();if(view==='connections'){refreshPlejd();refreshPlejdDiagnostics();}}
 function card(label,n,unit,note,kind='') {const el=document.createElement('article');el.className='card energy-card '+kind;const l=document.createElement('div');l.className='label';l.textContent=label;const r=document.createElement('div');r.className='reading';r.textContent=typeof n==='string'?n:unit==='W'?powerDisplay(n):value(n,unit);if(unit!=='W'){const u=document.createElement('small');u.textContent=unitLabel(unit);r.append(u);}const p=document.createElement('p');p.textContent=note;el.append(l,r,p);return el;}
 function subset(hours=24){const to=Date.parse(data.samples.at(-1).at);return data.samples.filter(s=>Date.parse(s.at)>=to-hours*3600000);}
 function chart(id,keys,samples){const el=$(id);el.replaceChildren();const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('role','img');svg.setAttribute('aria-label',keys.map(k=>M.metrics[k].label).join(' and ')+' over time');
@@ -280,6 +280,110 @@ function renderConnectionStatus(){
  if(tapoTarget){const count=tapoStatus?.connectedCount??0,total=tapoStatus?.deviceCount??2;const connected=Boolean(tapoStatus?.connected);tapoTarget.className='tibber-state'+(connected?' online':' offline');tapoTarget.textContent=connected?'CONNECTED':count+'/'+total+' ONLINE';}
  if(tapoDetail)tapoDetail.textContent=tapoStatus?.lastError||tapoDevices.map(device=>device.name+': '+(device.connected?'ansluten':'frånkopplad')).join(' · ')||'Väntar på lokal status från Tapo-uttagen.';
 }
+
+let plejdStatus=null,plejdInventory=null,plejdDiagnostics=[],plejdRefreshPromise=null,plejdDiagnosticsPromise=null,plejdLastStateKey='',plejdLastEventAt=null;
+const plejdNumber=value=>Number.isFinite(Number(value))?new Intl.NumberFormat('sv-SE',{maximumFractionDigits:0}).format(Number(value)):'—';
+function plejdStateKey(inventory){return (inventory?.devices||[]).map(device=>[device.address,device.on,device.level].join(':')).sort().join('|');}
+function renderPlejd(){
+ const status=plejdStatus||{},inventory=plejdInventory;
+ const badge=$('plejd-status');if(!badge)return;
+ const connected=status.connected===true,gateway=status.gatewayConnected===true;
+ badge.className='tibber-state'+(connected&&gateway?' online':' offline');
+ badge.textContent=!status.configured?'INTE KONFIGURERAD':connected&&gateway?'GATEWAY ANSLUTEN':connected?'INVENTERING HÄMTAD · GATEWAY FRÅNKOPPLAD':'EJ ANSLUTEN';
+ $('plejd-site').textContent=status.site?.name||inventory?.site?.name||'—';
+ $('plejd-gateway-status').textContent=!status.gatewayAvailable?'SAKNAS':gateway?'ANSLUTEN':'FRÅNKOPPLAD';
+ $('plejd-device-count').textContent=String(status.deviceCount??inventory?.devices?.length??0);
+ $('plejd-last-message').textContent=status.gatewayLastMessageAt?formatTime(status.gatewayLastMessageAt):'Väntar på snapshot';
+ $('plejd-inventory-updated').textContent=status.lastCheckedAt?'Inventering kontrollerad '+formatTime(status.lastCheckedAt):'Inventering har inte hämtats ännu.';
+ $('plejd-state-summary').textContent=inventory?((inventory.devices||[]).filter(d=>d.on===true).length+' tända · '+(inventory.devices||[]).filter(d=>d.on===false).length+' släckta · '+(inventory.devices||[]).filter(d=>d.on===null||d.on===undefined).length+' okända'):'';
+ const detail=$('plejd-detail');
+ detail.textContent=status.lastError||status.gatewayLastError||(!status.configured?'Ange PLEJD_USERNAME och PLEJD_PASSWORD i den privata .env-filen och starta om Overwatch.':!inventory?'Hämtar Plejd-inventering…':'Skrivskyddad övervakning. Använd Plejd-appen för att ändra belysningen; status och dimmernivå uppdateras här via gatewayen.'));
+ const host=$('plejd-room-grid');host.replaceChildren();
+ if(!inventory?.devices?.length){const empty=document.createElement('p');empty.className='plejd-empty';empty.textContent=!status.configured?'Plejd-kontot är inte konfigurerat på den här servern.':status.lastError||'Inga Plejd-utgångar hittades i inventeringen ännu.';host.append(empty);return;}
+ const rooms=new Map();
+ for(const device of inventory.devices){
+  const room=device.room||'Ej placerad';if(!rooms.has(room))rooms.set(room,[]);rooms.get(room).push(device);
+ }
+ for(const [room,devices] of [...rooms.entries()].sort((a,b)=>a[0].localeCompare(b[0],'sv'))){
+  const panel=document.createElement('article');panel.className='card plejd-room-card';
+  const head=document.createElement('div');head.className='plejd-room-head';
+  const title=document.createElement('h3');title.textContent=room;
+  const count=document.createElement('span');count.textContent=devices.length+' utgångar';
+  head.append(title,count);panel.append(head);
+  devices.sort((a,b)=>a.name.localeCompare(b.name,'sv'));
+  for(const device of devices){
+   const row=document.createElement('div');row.className='plejd-device-row';
+   const details=document.createElement('div');
+   const name=document.createElement('div');name.className='plejd-device-name';name.textContent=device.name||'Plejd-utgång';
+   const meta=document.createElement('div');meta.className='plejd-device-meta';meta.textContent='Adress '+(device.address??'okänd')+' · '+(device.model||'Okänd modell')+(device.available?'':' · ej verifierad utgång');
+   details.append(name,meta);
+   const state=document.createElement('div');state.className='plejd-device-state';
+   if(device.on===true||device.on===false){
+    const dot=document.createElement('i');dot.className='plejd-state-dot'+(device.on?' on':'');
+    const label=document.createElement('span');label.className='plejd-state-text';label.textContent=device.on?'TÄND':'SLÄCKT';
+    state.append(dot,label);
+    if(device.category==='light'&&Number.isFinite(device.level)){
+     const level=document.createElement('span');level.className='plejd-status-pill';level.textContent=device.level+' / 255';
+     const bar=document.createElement('span');bar.className='plejd-level';const fill=document.createElement('i');fill.style.width=(Math.max(0,Math.min(255,device.level))/255*100)+'%';bar.append(fill);state.append(level,bar);
+    }
+   }else{
+    const unknown=document.createElement('span');unknown.className='plejd-status-pill';unknown.textContent='VÄNTAR PÅ STATUS';state.append(unknown);
+   }
+   row.append(details,state);panel.append(row);
+  }
+  host.append(panel);
+ }
+}
+async function refreshPlejd(){
+ if(plejdRefreshPromise)return plejdRefreshPromise;
+ const host=$('plejd-room-grid');if(!host)return;
+ plejdRefreshPromise=(async()=>{
+  try{
+   const response=await fetch('./api/plejd/devices',{cache:'no-store'});
+   const result=await response.json().catch(()=>({}));
+   plejdStatus=result.status||plejdStatus||null;
+   if(!response.ok)throw new Error(result.status?.lastError||result.status?.gatewayLastError||'Plejd HTTP '+response.status);
+   plejdInventory=result.inventory||null;
+   plejdLastStateKey=plejdStateKey(plejdInventory);
+   renderPlejd();
+   // Follow the persistent gateway connection; this GET only reads status.
+   const statusResponse=await fetch('./api/plejd/status',{cache:'no-store'});
+   if(statusResponse.ok){plejdStatus=await statusResponse.json();renderPlejd();}
+  }catch(error){
+   if(!plejdStatus)plejdStatus={configured:true,connected:false,lastError:error.message};
+   else if(!plejdInventory)plejdStatus={...plejdStatus,lastError:plejdStatus.lastError||error.message};
+   renderPlejd();
+  }
+ })();
+ try{return await plejdRefreshPromise;}finally{plejdRefreshPromise=null;}
+}
+async function refreshPlejdStatusOnly(){
+ try{const response=await fetch('./api/plejd/status',{cache:'no-store'});if(!response.ok)return;const next=await response.json();plejdStatus=next;renderPlejd();}catch{}
+}
+async function refreshPlejdDiagnostics(){
+ if(plejdDiagnosticsPromise)return plejdDiagnosticsPromise;
+ plejdDiagnosticsPromise=(async()=>{
+  try{
+   const response=await fetch('./api/plejd/diagnostics',{cache:'no-store'});
+   if(!response.ok)throw new Error('Plejd diagnostics HTTP '+response.status);
+   const result=await response.json();plejdDiagnostics=Array.isArray(result.events)?result.events:[];
+  }catch{plejdDiagnostics=[];}
+  const body=$('plejd-diagnostics-table');if(!body)return;body.replaceChildren();
+  $('plejd-diagnostics-count').textContent=plejdDiagnostics.length+' sanerade händelser · max 50';
+  const events=[...plejdDiagnostics].reverse();
+  if(!events.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=6;cell.textContent='Inga gatewayhändelser tillgängliga ännu.';row.append(cell);body.append(row);}
+  for(const event of events){
+   const row=document.createElement('tr');
+   const values=[event.at?formatTime(event.at):'—',event.decodedType||event.controlType||'—',event.address??event.index??'—',event.on===true?'På':event.on===false?'Av':'—',event.level===null||event.level===undefined?'—':event.level+'/255',event.ignoredReason||event.command||event.topic||'—'];
+   for(const value of values){const cell=document.createElement('td');cell.textContent=String(value);row.append(cell);}
+   body.append(row);
+  }
+ })();
+ try{return await plejdDiagnosticsPromise;}finally{plejdDiagnosticsPromise=null;}
+}
+$('plejd-refresh')?.addEventListener('click',()=>refreshPlejd());
+$('plejd-diagnostics-refresh')?.addEventListener('click',()=>refreshPlejdDiagnostics());
+
 async function ptzRequest(path,body={},method='POST'){
  const response=await fetch('./api/cameras/garage/ptz/'+path,{method,headers:{'Content-Type':'application/json'},body:method==='GET'?undefined:JSON.stringify(body),cache:'no-store'});
  const result=await response.json().catch(()=>({error:'Invalid server response'}));
