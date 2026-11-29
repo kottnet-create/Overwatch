@@ -2,7 +2,8 @@ import WebSocket from 'ws';
 import {decodePlejdGatewayFrame} from './plejd-gateway-codec.mjs';
 
 const MAX_DIAGNOSTICS=50;
-const safeLabel=value=>typeof value==='string'&&/^[A-Za-z0-9_.-]{1,48}$/.test(value)?value:null;
+const SAFE_CONTROL_TYPES=new Set(['MeshStateReply','Pong']);
+const safeControlType=value=>SAFE_CONTROL_TYPES.has(value)?value:null;
 function inspectIncomingFrame(raw,at,decoded) {
   const entry={at,topic:null,controlType:null,index:null,command:null,decodedType:decoded?.type??null,address:null,on:null,level:null,statesCount:null,ignoredReason:null};
   let frame;
@@ -13,7 +14,7 @@ function inspectIncomingFrame(raw,at,decoded) {
   let inner;
   try{inner=JSON.parse(Buffer.from(frame.data,'base64').toString('utf8'));}catch{entry.ignoredReason='invalid-inner-json';return entry;}
   if(!inner||typeof inner!=='object'||Array.isArray(inner)){entry.ignoredReason='invalid-inner-payload';return entry;}
-  entry.controlType=safeLabel(inner.controlType);
+  entry.controlType=safeControlType(inner.controlType);
   if(Number.isInteger(inner.index)&&inner.index>=0&&inner.index<=255)entry.index=inner.index;
   if(typeof inner.raw==='string'&&/^[A-Za-z0-9+/]*={0,2}$/.test(inner.raw)){
     const packet=Buffer.from(inner.raw,'base64');
@@ -42,10 +43,10 @@ function safeHandshakeDiagnostic(response,body) {
     if(typeof value==='string'&&value.length<=200)headers[name]=value;
   }
   const safeBody=String(body||'')
-    .replace(/[\r\n\t]+/g,' ')
-    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi,'Bearer [REDACTED]')
-    .replace(/("(?:sessionToken|token|password|authorization|clientSecret)"\s*:\s*")[^"]*/gi,'$1[REDACTED]')
-    .replace(/([?&](?:token|sessionToken|password)=)[^&\s]*/gi,'$1[REDACTED]')
+    .replace(/[\\r\\n\\t]+/g,' ')
+    .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi,'Bearer [REDACTED]')
+    .replace(/("(?:sessionToken|token|password|authorization|clientSecret)"\\s*:\\s*")[^"]*/gi,'$1[REDACTED]')
+    .replace(/([?&](?:token|sessionToken|password)=)[^&\\s]*/gi,'$1[REDACTED]')
     .slice(0,1200);
   return `WebSocket handshake rejected (HTTP ${response.statusCode||'unknown'}); headers=${JSON.stringify(headers)}; body=${safeBody||'[empty]'}`;
 }
