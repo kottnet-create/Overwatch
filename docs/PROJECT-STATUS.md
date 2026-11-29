@@ -532,3 +532,44 @@ Added the first GROHE presentation layer on `feature/grohe-water-monitoring`:
 - Shared measurement-store history defaults to receipt-time filtering so Tibber and NIBE collection semantics are unchanged.
 - Local Windows test execution and browser verification are pending. Pull the branch and run `npm.cmd test`; then restart Overwatch and verify the overview and GROHE page.
 - GROHE remains read-only. No valve control or other GROHE write operations were added.
+
+
+## Tapo C520WS garage camera — RTSP and cross-VLAN PTZ verified — 2026-11-29
+
+The user completed end-to-end verification from the Windows Overwatch host on the main LAN. Both live media and PTZ control now work in Overwatch.
+
+Verified setup:
+- Camera: Tapo C520WS, garage, IP `192.168.20.137` on the isolated IoT network.
+- Overwatch/go2rtc PC: `192.168.1.218` on the main LAN.
+- go2rtc is installed outside the repository at `C:\\Overwatch-extra\\go2rtc`; executable/configuration remain private and local.
+- Real config path: `C:\\Overwatch-extra\\go2rtc\\go2rtc.yaml`.
+- go2rtc local API: `127.0.0.1:1984`; WebRTC listener: `:8555`.
+- Stream name: `overwatch_garage`.
+- RTSP source uses camera `/stream1` with RTSP-over-TCP enabled using the URL fragment `#transport=tcp`. The real username/password are stored only in the private local go2rtc config and must never be copied into Git or chat.
+- User confirmed live moving video and audio in the Overwatch Garage camera panel.
+- User confirmed PTZ movement from the Overwatch controls after the UniFi rule was corrected.
+
+UniFi cross-VLAN rule:
+- One Allow rule from source IP `192.168.1.218` to destination IP `192.168.20.137`.
+- IPv4, TCP, Always, Connection State All, Auto Allow Return Traffic enabled.
+- Destination port list named `Overwatch Tapo`, containing TCP ports `554` (RTSP media) and `2020` (ONVIF/PTZ).
+- The user observed that selecting one of two separate port lists in the rule replaced the other selection, which caused the RTSP video to stop when ONVIF was selected. Creating and selecting one combined port list restored both functions.
+- Port checks from the Overwatch PC returned `TcpTestSucceeded: True` for both 554 and 2020 after the combined rule was saved.
+- Do not broaden this rule to the whole main LAN or IoT subnet. Do not expose camera ports to WAN.
+
+Troubleshooting evidence:
+- TCP 554 was initially reachable while go2rtc later logged RTSP read timeouts when the active UniFi rule no longer included 554.
+- TCP 2020 initially timed out; ONVIF failed at `GetSystemDateAndTime` before authentication/command handling.
+- After adding 2020 and then combining 554 + 2020 in one destination port list, both ports tested open and the user confirmed video, audio and camera movement.
+- Ping to the camera timed out during tests; this is not evidence of failure because TCP services were reachable and ICMP may be filtered.
+- No claim is made that ONVIF zoom or preset save/recall was tested from Overwatch in this session. The user specifically confirmed camera movement (PTZ) and live audio/video.
+
+Current status: Tapo C520WS garage live media (video/audio) and PTZ movement from Overwatch across the main/IoT VLAN boundary are verified working. Preserve the combined UniFi port list and private go2rtc config. Do not change working camera/network settings without a specific reason.
+
+## Tapo P115 network reachability check — 2026-11-29
+
+From the Overwatch PC (`192.168.1.218`), TCP port 80 on both configured P115 devices was reachable:
+- `192.168.20.120` — basement dehumidifier.
+- `192.168.20.31` — computer.
+
+Measured `Test-NetConnection -InformationLevel Quiet` durations were approximately 22.5 ms and 15.1 ms respectively. Ping to `192.168.20.120` timed out, but TCP 80 succeeded. The live `/api/tapo/status` response reported `configured=true`, `connected=true`, `connectedCount=2`, `deviceCount=2`, and `lastError=null`. Earlier transient Tapo library login/network errors were observed, but at the time of the status check both plugs were connected. Do not change UniFi rules based only on ICMP ping failure.
