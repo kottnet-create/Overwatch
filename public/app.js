@@ -298,7 +298,7 @@ function renderPlejd(){
  $('plejd-inventory-updated').textContent=status.lastCheckedAt?'Inventering kontrollerad '+formatTime(status.lastCheckedAt):'Inventering har inte hämtats ännu.';
  $('plejd-state-summary').textContent=inventory?((inventory.devices||[]).filter(d=>d.on===true).length+' tända · '+(inventory.devices||[]).filter(d=>d.on===false).length+' släckta · '+(inventory.devices||[]).filter(d=>d.on===null||d.on===undefined).length+' okända'):'';
  const detail=$('plejd-detail');
- detail.textContent=status.lastError||status.gatewayLastError||(!status.configured?'Ange PLEJD_USERNAME och PLEJD_PASSWORD i den privata .env-filen och starta om Overwatch.':!inventory?'Hämtar Plejd-inventering…':'Skrivskyddad övervakning. Använd Plejd-appen för att ändra belysningen; status och dimmernivå uppdateras här via gatewayen.'));
+ detail.textContent=status.lastError||status.gatewayLastError||(!status.configured?'Ange PLEJD_USERNAME och PLEJD_PASSWORD i den privata .env-filen och starta om Overwatch.':!inventory?'Hämtar Plejd-inventering…':'Skrivskyddad övervakning. Använd Plejd-appen för att ändra belysningen; status och dimmernivå uppdateras här via gatewayen.');
  const host=$('plejd-room-grid');host.replaceChildren();
  if(!inventory?.devices?.length){const empty=document.createElement('p');empty.className='plejd-empty';empty.textContent=!status.configured?'Plejd-kontot är inte konfigurerat på den här servern.':status.lastError||'Inga Plejd-utgångar hittades i inventeringen ännu.';host.append(empty);return;}
  const rooms=new Map();
