@@ -1,6 +1,31 @@
 import WebSocket from 'ws';
 import {decodePlejdGatewayFrame} from './plejd-gateway-codec.mjs';
 
+const MAX_DIAGNOSTICS=50;
+const safeLabel=value=>typeof value==='string'&&/^[A-Za-z0-9_.-]{1,48}$/.test(value)?value:null;
+function inspectIncomingFrame(raw,at,decoded) {
+  const entry={at,topic:null,controlType:null,index:null,command:null,decodedType:decoded?.type??null,address:null,on:null,level:null,statesCount:null,ignoredReason:null};
+  let frame;
+  try{frame=JSON.parse(raw.toString());}catch{entry.ignoredReason='invalid-frame-json';return entry;}
+  const topics=Array.isArray(frame?.topic)?frame.topic:[frame?.topic];
+  entry.topic=topics.find(topic=>TOPICS.includes(topic))||'other';
+  if(typeof frame?.data!=='string'){entry.ignoredReason='missing-data';return entry;}
+  let inner;
+  try{inner=JSON.parse(Buffer.from(frame.data,'base64').toString('utf8'));}catch{entry.ignoredReason='invalid-inner-json';return entry;}
+  if(!inner||typeof inner!=='object'||Array.isArray(inner)){entry.ignoredReason='invalid-inner-payload';return entry;}
+  entry.controlType=safeLabel(inner.controlType);
+  if(Number.isInteger(inner.index)&&inner.index>=0&&inner.index<=255)entry.index=inner.index;
+  if(typeof inner.raw==='string'&&/^[A-Za-z0-9+/]*={0,2}$/.test(inner.raw)){
+    const packet=Buffer.from(inner.raw,'base64');
+    if(packet.length===23&&packet.toString('base64')===inner.raw)entry.command='0x'+(((packet[2]<<8)|packet[1]).toString(16).padStart(4,'0'));
+  }
+  if(decoded?.type==='outputState'){
+    entry.address=decoded.state.address;entry.on=decoded.state.on;entry.level=decoded.state.level;
+  }else if(decoded?.type==='snapshot')entry.statesCount=decoded.states.length;
+  else if(decoded?.type!=='pong')entry.ignoredReason='unsupported-or-malformed-message';
+  return entry;
+}
+
 const DEFAULT_URL='wss://ws-ie.api.plejd.cloud';
 const TOPICS=['control.out','mesh.out'];
 const MIN_RECONNECT_MS=1000;
@@ -41,6 +66,8 @@ export function createPlejdGatewayClient({
   let reconnectDelay=reconnectMinMs, connecting=false;
   let status={connected:false,lastMessageAt:null,lastSnapshotAt:null,lastError:null};
   const states=new Map();
+  const diagnostics=[];
+  const recordDiagnostic=entry=>{diagnostics.push(entry);if(diagnostics.length>MAX_DIAGNOSTICS)diagnostics.shift();};
   const publishStatus=()=>onStates([...states.values()].map(item=>({...item})),{...status});
   const clearTimers=()=>{
     if(reconnectTimer)clearTimeout(reconnectTimer);
@@ -105,6 +132,7 @@ export function createPlejdGatewayClient({
         status={...status,lastMessageAt:now()};
         let decoded=null;
         try{decoded=decodePlejdGatewayFrame(raw.toString());}catch{}
+        recordDiagnostic(inspectIncomingFrame(raw,now(),decoded));
         if(!decoded)return;
         if(decoded.type==='pong'){
           if(pongTimer)clearTimeout(pongTimer);
@@ -173,5 +201,6 @@ export function createPlejdGatewayClient({
     },
     getStatus:()=>({...status,connected:Boolean(socket&&socket.readyState===WebSocketImpl.OPEN)}),
     getStates:()=>[...states.values()].map(item=>({...item})),
+    getDiagnostics:()=>diagnostics.map(item=>({...item})),
   };
 }
