@@ -76,3 +76,15 @@
 .overview-lower{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.85fr);gap:18px;margin-top:18px}.source-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}.source-row:last-child{border-bottom:0}.source-row .tibber-state{font-size:9px;padding:4px 7px}.system-summary{padding:18px}.system-summary .heading h2{font-size:17px}.system-summary .heading button{font-size:10px;padding:6px 9px}.price-card{margin-top:18px}.camera-home{margin-top:18px}
 @media(max-width:1150px){.dashboard-grid{grid-template-columns:1fr}.overview-lower{grid-template-columns:1fr}.overview-heading{display:block}.overview-heading p{margin-top:8px}}
 @media(max-width:700px){.phase-grid{gap:7px}.phase-item{padding:8px}.phase-item strong{font-size:20px}.phase-card{padding:15px}.overview-heading h2{font-size:21px}.energy-card{padding:12px}.energy-card .reading{font-size:24px}.balance-rows>div{font-size:10px}}
+
+/* Selected house scene – photo-led Energy Overview */
+.scene{min-height:0;background:#090d0b;border-color:#4a3928}
+.scene img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center;padding:0;background:#090d0b;flex:0 0 auto}
+.scene:after{content:"";position:absolute;inset:0 0 74px;pointer-events:none;background:linear-gradient(180deg,#0507088c 0%,transparent 24%,transparent 70%,#05070855 100%)}
+.scene-tag{top:16px;inset-inline:18px;color:#f5eee5;text-shadow:0 1px 5px #000;z-index:2}
+.scene-flow{position:absolute;z-index:2;left:4%;right:4%;bottom:108px;display:flex;align-items:center;justify-content:center;gap:clamp(4px,1vw,14px);pointer-events:none}
+.flow-node{padding:7px 10px;border:1px solid #ff8a2c;border-radius:7px;background:#090b0ddd;box-shadow:0 0 16px #ff7a2440;color:#fff;font-size:clamp(9px,.8vw,12px);white-space:nowrap}
+.solar-node{border-color:#ffbf35;color:#ffd46c}.battery-node{border-color:#70db4b;color:#9af27c}.grid-node{border-color:#c5d0dc;color:#e3eaf1}
+.flow-line{height:2px;min-width:8px;flex:1;max-width:56px;background:linear-gradient(90deg,#ff9b35,#ffd35c);box-shadow:0 0 8px #ff8a2c}
+.scene-caption{position:relative;z-index:2;background:#101411;border-top:1px solid #55402a}
+@media(max-width:700px){.scene img{aspect-ratio:4/3;object-position:center}.scene-flow{left:2%;right:2%;bottom:102px;gap:3px}.flow-node{padding:5px 6px;font-size:8px}.flow-line{min-width:4px}.scene-tag{top:12px;inset-inline:12px;font-size:8px}.scene:after{inset:0 0 72px}}
