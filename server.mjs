@@ -65,6 +65,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
    return send(200,JSON.stringify(groheMonitor.getHistory(Number.isFinite(requestedHours)?requestedHours:24)),'application/json');
   }
   if(route==='/api/plejd/status'&&req.method==='GET')return send(200,JSON.stringify(plejdMonitor.getStatus()),'application/json');
+  if(route==='/api/plejd/diagnostics'&&req.method==='GET')return send(200,JSON.stringify({provider:'Plejd',readOnly:true,limit:50,events:plejdMonitor.getGatewayDiagnostics?.()||[]}), 'application/json');
   if(route==='/api/plejd/devices'&&req.method==='GET'){
    const result=await plejdMonitor.refresh();
    return send(result.connected?200:503,JSON.stringify({status:plejdMonitor.getStatus(),inventory:plejdMonitor.getInventory(),updated:Boolean(result.updated)}),'application/json');
