@@ -273,6 +273,7 @@ function renderPriceChart(){
  detail.textContent='Elområde SE3 · Nord Pool spotpris · '+rows.length+' tillgängliga kvartsvärden · uppdaterad '+(p.fetchedAt?new Date(p.fetchedAt).toLocaleString():'okänt')+'. Priset visas i öre/kWh, exklusive moms, Bixias påslag, energiskatt och nätavgifter. Källa: Spotpris.nu.';
 }
 function renderConnectionStatus(){
+ refreshPlejdStatusOnly();
  const target=$('connection-tibber-status'),detail=$('connection-tibber-detail');
  if(target){const live=Boolean(tibberLive&&tibberLive.latest);target.className='tibber-state'+(live?' online':' offline');target.textContent=live?'CONNECTED · LIVE':'NOT CONNECTED';}
  if(detail)detail.textContent=$('tibber-detail')?.textContent||'Waiting for Tibber status.';
@@ -651,4 +652,4 @@ $('export').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type
 $('recorder').onclick=async()=>{try{if(location.protocol==='file:')throw Error('Start the optional local server with npm start, then open its printed address.');const response=await fetch('./api/history',{cache:'no-store'});if(!response.ok)throw Error('Recorder history is unavailable. Start the included local server and recorder; see README.');const next=M.validate(await response.json());data=next;mode='recorder';message('Loaded local recorder history. Click again to refresh; this is a snapshot.');render()}catch(e){message(e.message)}};
 if(C.illustration && !/^(?:https?:|\/\/|data:|javascript:)/i.test(C.illustration))$('house-art').src=C.illustration;
 $('house-art').onerror=()=>{$('house-art').onerror=null;$('house-art').src='./assets/starter-house.svg';message('Custom artwork was unavailable. Using the included generic illustration.')};
-show(location.hash.slice(1));connectTibberEvents();refreshTibber();refreshMyUplink();refreshGrohe(true);refreshTapo(true);refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshGrohe();refreshTapo()}},15000);
+show(location.hash.slice(1));connectTibberEvents();refreshTibber();refreshMyUplink();refreshGrohe(true);refreshTapo(true);refreshCameras();refreshPlejd();refreshPlejdDiagnostics();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshGrohe();refreshTapo();if(view==='connections')refreshPlejdStatusOnly()}},15000);
