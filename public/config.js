@@ -1,8 +1,8 @@
 // Overwatch visual identity. Keep passwords and tokens out of browser files.
 window.OBSERVATORY_CONFIG = {
-  title: 'Hemma, i överblick.',
-  subtitle: 'Husets energi. Samlad och begriplig.',
+  title: 'Husets energi – just nu',
+  subtitle: 'Produktion, förbrukning, lagring och flöden i realtid.',
   houseLabel: 'Hus',
   garageLabel: 'Garage',
-  illustration: './assets/starter-house.svg',
+  illustration: './assets/overwatch-house-scene.webp',
 };
