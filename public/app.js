@@ -323,7 +323,7 @@ function renderPlejd(){
     const dot=document.createElement('i');dot.className='plejd-state-dot'+(device.on?' on':'');
     const label=document.createElement('span');label.className='plejd-state-text';label.textContent=device.on?'TÄND':'SLÄCKT';
     state.append(dot,label);
-    if(device.category==='light'&&Number.isFinite(device.level)&&device.level>0){
+    if(device.category==='light'&&Number.isFinite(device.level)){
      const level=document.createElement('span');level.className='plejd-status-pill';level.textContent=device.level+' / 255';
      const bar=document.createElement('span');bar.className='plejd-level';const fill=document.createElement('i');fill.style.width=(Math.max(0,Math.min(255,device.level))/255*100)+'%';bar.append(fill);state.append(level,bar);
     }
