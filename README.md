@@ -164,7 +164,7 @@ See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The
 
 ## Camera overview
 
-Overwatch includes a configuration-driven camera overview and a dedicated Cameras page. Camera metadata is served by the local `/api/cameras` endpoint. RTSP URLs and credentials are not sent to browser code. The garage Tapo C520WS stream was verified in VLC and browser live playback in Overwatch is now confirmed through a local go2rtc/WebRTC bridge. The outdoor Tapo C460 is listed as integration pending. PTZ controls are not enabled until ONVIF support and required ports are verified. See [docs/OVERWATCH-PLAN.md](docs/OVERWATCH-PLAN.md).
+Overwatch includes a configuration-driven camera overview and a dedicated Cameras page. Camera metadata is served by the local `/api/cameras` endpoint. RTSP URLs and credentials are not sent to browser code. The garage Tapo C520WS has verified live video/audio through a local go2rtc/WebRTC bridge and verified PTZ movement from Overwatch across the main/IoT VLAN boundary. Its narrow UniFi rule allows TCP 554 and 2020 from the Overwatch PC to the camera using the combined `Overwatch Tapo` port list. The outdoor Tapo C460 is listed as integration pending. See [docs/OVERWATCH-PLAN.md](docs/OVERWATCH-PLAN.md).
 
 
 ## Browser camera streaming (go2rtc)
@@ -187,10 +187,10 @@ The garage camera's ONVIF pan/tilt and preset save/recall were verified with Age
 1. Install the pinned ONVIF dependency from the project folder:
    `npm install`
 2. Copy the values from `camera-ptz.env.example` into your private local `.env` file. Use the Tapo **Camera Account** (the same local account as RTSP), not the Tapo cloud account. Never commit `.env`.
-3. Ensure the Overwatch host can reach the camera's ONVIF service at `192.168.20.137:2020`. The current successful PTZ test was performed with the PC on the IoT network; cross-VLAN operation from the main LAN still needs verification.
-4. Restart Overwatch. Open the Cameras page and use the garage PTZ arrows or save/recall preset controls.
+3. Ensure the Overwatch host can reach the camera's ONVIF service at `192.168.20.137:2020`. For the verified cross-VLAN setup, the same narrow UniFi Allow rule must include both TCP 2020 (ONVIF/PTZ) and TCP 554 (RTSP) in one combined destination port list named `Overwatch Tapo`, from source `192.168.1.218` to destination `192.168.20.137`.
+4. Restart Overwatch. Open the Cameras page and use the garage PTZ arrows.
 
-Movement buttons issue short bounded movements. The API is local-host-only and accepts only same-host browser origins. Presets are stored on the camera itself. Zoom is intentionally not included in this first UI iteration. This integration has not yet been runtime-tested against the user's camera from the Overwatch server; verify one small movement before relying on it.
+Movement buttons issue short bounded movements. The API is local-host-only and accepts only same-host browser origins. The user has verified live video, audio and PTZ movement in Overwatch from the main LAN (2026-11-29). Presets are stored on the camera itself, but save/recall from Overwatch has not been verified in this session. Zoom is intentionally not included in this first UI iteration.
 
 
 ## Project documentation
