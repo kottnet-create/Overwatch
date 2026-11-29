@@ -62,6 +62,7 @@ export function createPlejdMonitor({env=process.env,fetchImpl=fetch,WebSocketImp
     getStatus,
     getInventory:()=>inventory,
     getGatewayStates:()=>gatewayClient.getStates(),
+    getGatewayDiagnostics:()=>gatewayClient.getDiagnostics(),
     start(){
       if(!configured)return;
       gatewayClient.start();
