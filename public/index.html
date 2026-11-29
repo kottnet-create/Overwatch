@@ -28,6 +28,21 @@
 <article class="card connection-tile"><div class="heading"><div><div class="eyebrow">EMALDO</div><h2>Battery storage</h2></div><span class="tibber-state offline">NOT CONNECTED</span></div><p class="note">Power Store · 15.36 kWh · API access to be confirmed.</p></article>
 <article class="card connection-tile"><div class="heading"><div><div class="eyebrow">ZAPTEC</div><h2>EV charger</h2></div><span class="tibber-state offline">API PENDING</span></div><p class="note">Zaptec Go · waiting for API onboarding from support.</p></article>
 </div>
+<section class="card plejd-panel" aria-labelledby="plejd-title">
+<div class="heading"><div><div class="eyebrow">PLEJD / GWY-01 · LIVE STATUS</div><h2 id="plejd-title">Belysning i huset</h2></div><div class="plejd-header-status"><span id="plejd-status" class="tibber-state">Hämtar status…</span><button type="button" id="plejd-refresh">Uppdatera inventering</button></div></div>
+<div class="plejd-gateway-grid">
+<div><span>Installation</span><strong id="plejd-site">—</strong></div>
+<div><span>Gateway</span><strong id="plejd-gateway-status">—</strong></div>
+<div><span>Utgångar</span><strong id="plejd-device-count">—</strong></div>
+<div><span>Senaste gateway-meddelande</span><strong id="plejd-last-message">—</strong></div>
+</div>
+<p id="plejd-detail" class="note">Plejd är skrivskyddat i Overwatch. Ändra belysningen i Plejd-appen och se statusen uppdateras här.</p>
+<div class="plejd-toolbar"><span id="plejd-inventory-updated" class="note">Inventering har inte hämtats ännu.</span><span id="plejd-state-summary" class="note"></span></div>
+<div id="plejd-room-grid" class="plejd-room-grid"><p class="note">Väntar på Plejd-inventering…</p></div>
+<details class="plejd-diagnostics"><summary>Felsökning · senaste gateway-händelser</summary>
+<div class="plejd-diagnostics-head"><span id="plejd-diagnostics-count" class="note">Inga händelser ännu.</span><button type="button" id="plejd-diagnostics-refresh">Uppdatera diagnostik</button></div>
+<div class="table-scroll"><table><thead><tr><th>Tid</th><th>Typ</th><th>Adress</th><th>På/av</th><th>Dimmer</th><th>Händelse</th></tr></thead><tbody id="plejd-diagnostics-table"></tbody></table></div></details>
+</section>
 <section class="card tibber-live" aria-labelledby="tibber-title"><div class="heading"><div><div class="eyebrow">LIVE DATA / TIBBER PULSE</div><h2 id="tibber-title">Grid connection</h2></div><span id="tibber-status" class="tibber-state">Checking connection…</span></div><div class="tibber-values"><div><span>Current power</span><strong id="tibber-power">—</strong></div><div><span>Average power</span><strong id="tibber-average">—</strong></div><div><span>Peak power</span><strong id="tibber-peak">—</strong></div><div><span>Solar production · Huawei</span><strong id="tibber-solar">Unavailable</strong></div></div><p id="tibber-detail" class="note">Waiting for live readings from your Tibber home.</p></section>
 </section>
 <section id="grohe" class="view" hidden>
