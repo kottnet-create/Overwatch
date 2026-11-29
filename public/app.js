@@ -7,7 +7,7 @@ const value=(n,unit='W')=>Number.isFinite(n)?(unit==='W'?(n/1000).toFixed(2):uni
 const unitLabel=unit=>unit==='W'?'kW':unit;
 const powerDisplay=n=>Number.isFinite(n)?(Math.abs(n)<1000?Math.round(n)+' W':(n/1000).toFixed(2)+' kW'):'—';
 function message(s){text('message',s);}
-function show(next){view=['overview','thermal','grohe','history','connections','cameras','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Home, in view.',thermal:'Heating, understood.',grohe:'Water and indoor climate.',history:'A little perspective.',connections:'Your connected systems.',cameras:'Tapo / Smart devices.',connect:'Make it yours.'})[view]);render();if(view==='connections'){refreshPlejd();refreshPlejdDiagnostics();}}
+function show(next){view=['overview','thermal','grohe','history','connections','cameras','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Home, in view.',thermal:'Heating, understood.',grohe:'Water and indoor climate.',history:'A little perspective.',connections:'Anslutningar och belysning.',cameras:'Tapo / Smart devices.',connect:'Make it yours.'})[view]);render();if(view==='connections'){refreshPlejd();refreshPlejdDiagnostics();}}
 function card(label,n,unit,note,kind='') {const el=document.createElement('article');el.className='card energy-card '+kind;const l=document.createElement('div');l.className='label';l.textContent=label;const r=document.createElement('div');r.className='reading';r.textContent=typeof n==='string'?n:unit==='W'?powerDisplay(n):value(n,unit);if(unit!=='W'){const u=document.createElement('small');u.textContent=unitLabel(unit);r.append(u);}const p=document.createElement('p');p.textContent=note;el.append(l,r,p);return el;}
 function subset(hours=24){const to=Date.parse(data.samples.at(-1).at);return data.samples.filter(s=>Date.parse(s.at)>=to-hours*3600000);}
 function chart(id,keys,samples){const el=$(id);el.replaceChildren();const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('role','img');svg.setAttribute('aria-label',keys.map(k=>M.metrics[k].label).join(' and ')+' over time');
@@ -323,7 +323,7 @@ function renderPlejd(){
     const dot=document.createElement('i');dot.className='plejd-state-dot'+(device.on?' on':'');
     const label=document.createElement('span');label.className='plejd-state-text';label.textContent=device.on?'TÄND':'SLÄCKT';
     state.append(dot,label);
-    if(device.category==='light'&&Number.isFinite(device.level)){
+    if(device.category==='light'&&Number.isFinite(device.level)&&device.level>0){
      const level=document.createElement('span');level.className='plejd-status-pill';level.textContent=device.level+' / 255';
      const bar=document.createElement('span');bar.className='plejd-level';const fill=document.createElement('i');fill.style.width=(Math.max(0,Math.min(255,device.level))/255*100)+'%';bar.append(fill);state.append(level,bar);
     }
