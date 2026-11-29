@@ -65,3 +65,29 @@ PLEJD_SITE_ID=
 - [x] Implement GWY-01 WebSocket subscription, initial snapshot and live output-state decoding.
 - [ ] Validate the permanent WebSocket client against the user's live gateway and confirm reconnect behavior.
 - [ ] Add SQLite history and UI.
+
+
+## Shared astrour group with individual outputs — 2026-11-29
+
+The user confirmed that the salning (ceiling-recess) spot groups are normally operated together by an astrour, but remain separate, individually controllable outputs in the Plejd app. The user may manually switch off one group (for example, to avoid having both the fixed spots and a temporary Christmas-star/window light on) while the other groups continue operating.
+
+The Overwatch data model must therefore preserve both levels:
+
+- **Astrour group:** a logical schedule/control association shared by the relevant salning outputs.
+- **Individual output:** each Plejd output remains its own device with its own verified mesh address, room/location, on/off state and dimming level.
+- **Manual exception:** a future control/automation design must not immediately undo an intentional individual off-state on the next astrour event or routine refresh. The exact override policy, expiry/reset behavior and interaction with the next scheduled event still need a separate design decision.
+
+The Plejd app screenshots supplied on 2026-11-29 show these eight individually listed outputs under the group named “Spottar salning”:
+
+- Spottar salning sovrum 3
+- Salning Entré
+- Salning vardagsrum stora
+- Spottar vitrin
+- Salning Toalett liten
+- Sovrum 4
+- Salning tvättstuga
+- Salning vardagsrum små
+
+These names and their membership in the shared astrour group are based on the user's confirmation and screenshots. They do **not** establish the mesh address mapping; each address must still be verified independently by switching one output at a time and checking sanitized gateway diagnostics.
+
+**Current implementation remains strictly read-only.** This is a data-model and future-behavior decision only. Do not add output commands, scene execution, astrour configuration changes or automatic restoration of manually switched outputs as part of the current inventory work.
