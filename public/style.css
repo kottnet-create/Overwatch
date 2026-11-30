@@ -323,3 +323,14 @@
 @media(max-width:850px){
  .reference-dashboard .scene-callouts{display:none}
 }
+
+/* Physical device placement based on the house layout */
+.reference-dashboard .battery-callout{left:18%;top:65%}
+.reference-dashboard .grid-callout{left:27%;top:72%;border-color:rgba(196,211,224,.8)}
+.reference-dashboard .grid-callout b{color:#d7e5f2}
+.reference-dashboard .charger-callout{left:13%;top:84%}
+.reference-dashboard .water-callout{left:87%;top:59%;border-color:rgba(75,197,225,.9)}
+.reference-dashboard .water-callout b{color:#83e5fa}
+@media(max-width:850px){
+ .reference-dashboard .scene-callouts{display:none}
+}
