@@ -409,12 +409,10 @@ function wireEnergySceneNodes(){
   battery:{kicker:'BATTERI / EMALDO',title:'Batterilager',copy:'Emaldo Power Store är identifierat, men API-åtkomst är ännu inte bekräftad. Laddnivå och effekt visas när verifierade mätvärden finns.'},
   grid:{kicker:'ELNÄT / TIBBER PULSE',title:'Nätanslutning',copy:'Tibber Pulse-status och fasvärden visas här när de finns tillgängliga.'}
  };
+ let pinnedKey=null,hoveredKey=null;
  function close(){panel.hidden=true;flow.querySelectorAll('[data-energy-node]').forEach(b=>b.setAttribute('aria-expanded','false'));}
- flow.addEventListener('click',event=>{
-  const button=event.target.closest('[data-energy-node]');if(!button)return;
-  const key=button.dataset.energyNode,info=details[key];if(!info)return;
-  const wasOpen=!panel.hidden&&button.getAttribute('aria-expanded')==='true';
-  close();if(wasOpen)return;
+ function show(key){
+  const info=details[key];if(!info)return;
   $('energy-node-kicker').textContent=info.kicker;$('energy-node-title').textContent=info.title;
   let copy=info.copy;
   if(key==='grid'){
@@ -423,8 +421,35 @@ function wireEnergySceneNodes(){
    const phases=['l1','l2','l3'].map((phase,i)=>'L'+(i+1)+' '+($('phase-current-'+phase)?.textContent||'—')).join(' · ');
    copy=info.copy+' Anslutning: '+status+'. Aktuell effekt: '+power+'. Fasströmmar: '+phases+'.';
   }
-  $('energy-node-copy').textContent=copy;panel.hidden=false;button.setAttribute('aria-expanded','true');
+  $('energy-node-copy').textContent=copy;panel.hidden=false;
+  flow.querySelectorAll('[data-energy-node]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.energyNode===key)));
+ }
+ function sync(){const key=pinnedKey||hoveredKey;if(key)show(key);else close();}
+ flow.addEventListener('pointerover',event=>{
+  const button=event.target.closest('[data-energy-node]');if(!button||pinnedKey)return;
+  if(button!==event.relatedTarget?.closest?.('[data-energy-node]')){hoveredKey=button.dataset.energyNode;sync();}
  });
- $('energy-node-close')?.addEventListener('click',close);
+ flow.addEventListener('pointerout',event=>{
+  const button=event.target.closest('[data-energy-node]');if(!button||pinnedKey)return;
+  if(!button.contains(event.relatedTarget)){hoveredKey=null;sync();}
+ });
+ flow.addEventListener('click',event=>{
+  const button=event.target.closest('[data-energy-node]');if(!button)return;
+  const key=button.dataset.energyNode;
+  pinnedKey=pinnedKey===key?null:key;hoveredKey=pinnedKey?null:key;sync();
+ });
+ panel.addEventListener('pointerenter',()=>{if(!pinnedKey&&hoveredKey)show(hoveredKey);});
+ panel.addEventListener('pointerleave',event=>{
+  if(pinnedKey)return;
+  if(!flow.contains(event.relatedTarget)){hoveredKey=null;sync();}
+ });
+ flow.addEventListener('focusin',event=>{
+  const button=event.target.closest('[data-energy-node]');if(button&&!pinnedKey){hoveredKey=button.dataset.energyNode;sync();}
+ });
+ flow.addEventListener('focusout',event=>{
+  if(pinnedKey)return;
+  if(!flow.contains(event.relatedTarget)){hoveredKey=null;sync();}
+ });
+ $('energy-node-close')?.addEventListener('click',()=>{pinnedKey=null;hoveredKey=null;sync();});
 }
 wireEnergySceneNodes();show(location.hash.slice(1));refreshTibber();refreshMyUplink();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink()}},15000);
