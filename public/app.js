@@ -318,6 +318,21 @@ function drawGroheDailyChart(id,rows){
  host.append(svg);
 }
 const groheNumber=n=>Number.isFinite(Number(n))?new Intl.NumberFormat('sv-SE',{maximumFractionDigits:1}).format(Number(n)):'—';
+function renderSceneCallouts(){
+ const label=(key,value)=>{const el=document.querySelector('.scene-callout[data-energy-node="'+key+'"] span');if(el)el.textContent=value;};
+ const grid=tibberLive?.latest;
+ label('grid',grid&&Number.isFinite(grid.power)?'Tibber · '+powerDisplay(grid.power):'Tibber · väntar på live-data');
+ const nibeStatus=$('myuplink-status')?.textContent||'';
+ label('thermal',nibeStatus==='ANSLUTEN'?'NIBE F1255 · ansluten':nibeStatus==='OTILLGÄNGLIG'?'NIBE F1255 · otillgänglig':'NIBE F1255 · kontrollerar');
+ if(groheStatus?.connected){
+  const flow=groheSummary?.currentFlowrate;
+  const today=groheSummary?.waterTodayLiters;
+  const parts=[];
+  if(Number.isFinite(Number(flow)))parts.push(new Intl.NumberFormat('sv-SE',{maximumFractionDigits:1}).format(Number(flow))+' L/min');
+  if(Number.isFinite(Number(today)))parts.push(new Intl.NumberFormat('sv-SE',{maximumFractionDigits:1}).format(Number(today))+' L idag');
+  label('water','GROHE · '+(parts.join(' · ')||'ansluten'));
+ }else label('water','GROHE · väntar på anslutning');
+}
 function renderWaterOverview(){
  if(!$('water-home-status'))return;
  const connected=groheStatus?.connected===true;
@@ -331,6 +346,7 @@ function renderWaterOverview(){
   ?'Dagsförbrukning från GROHE Guard · Senast hämtad '+(groheStatus?.lastSuccessAt?formatTime(groheStatus.lastSuccessAt):'nyss')+'.'
   :groheSummary?.dailyWaterError||'Väntar på daglig vattenhistorik från GROHE Guard.';
  drawGroheDailyChart('water-overview-chart',groheSummary?.dailyWater||[]);
+  renderSceneCallouts();
 }
 function renderGrohePage(){
  if(!$('grohe-page-status'))return;
@@ -438,6 +454,7 @@ function render(){
  text('data-time',live?'Senaste Tibber-mätning · '+formatTime(t.timestamp):(mode==='demo'?'Syntetiska exempeldata':'Senaste importerade mätning')+' · '+formatTime(latest.at));
  text('scene-source',live?'TIBBER · LIVE':mode==='demo'?'SYNTETISK DEMO':'INVÄNTAR DATA');
  const sceneGrid=$('scene-grid-value');if(sceneGrid)sceneGrid.textContent=live?'Tibber · '+powerDisplay(t.power):mode==='demo'?'Demo · syntetiskt':'Tibber · väntar på live';
+  renderSceneCallouts();
  text('subtitle',C.subtitle||'Husets energi. Samlad och begriplig.');
  renderPriceChart();
  renderConnectionStatus();
@@ -537,6 +554,7 @@ function wireEnergySceneNodes(){
  const details={
   solar:{kicker:'SOLCELLER / HUAWEI',title:'Solproduktion',copy:'Huawei FusionSolar är ännu inte anslutet till Overwatch. Produktion visas först när API-åtkomst och mätvärden har verifierats.'},
   home:{kicker:'HUS / ENERGIBALANS',title:'Husets förbrukning',copy:'Total husförbrukning är ännu inte tillgänglig. Den beräknas inte förrän solproduktion, nätflöde och batteriets effekt finns som färska och tidsmässigt samordnade mätvärden.'},
+   thermal:{kicker:'VÄRMEPUMP / NIBE F1255',title:'Värmepump',copy:'NIBE F1255 övervakas via myUplink med läsåtkomst. Overwatch hämtar mätvärden automatiskt och skickar inga styrkommandon.'},
   battery:{kicker:'BATTERI / EMALDO',title:'Batterilager',copy:'Emaldo Power Store är identifierat, men API-åtkomst är ännu inte bekräftad. Laddnivå och effekt visas när verifierade mätvärden finns.'},
   grid:{kicker:'TIBBER PULSE / GARAGE',title:'Elmätare och nätanslutning',copy:'Tibber Pulse-mätaren är fysiskt placerad i garaget. Här visas nätets import/export och fasvärden när de finns tillgängliga. Tibbers effekt är inte samma sak som hela husets förbrukning.'},
   charger:{kicker:'LADDBOX / ZAPTEC GO',title:'Elbilsladdning',copy:'Vilande · Zaptec Go är identifierad, men kontokoppling och API-data är inte färdig. Effekt, laddstatus och historik visas när anslutningen är verifierad.'},
@@ -576,6 +594,7 @@ function wireEnergySceneNodes(){
    }else if(key==='solar') addMetric('Huawei FusionSolar','Inväntar API-åtkomst');
    else if(key==='battery') addMetric('Emaldo Power Store','Inväntar verifierad API-data');
    else if(key==='home') addMetric('Total förbrukning','Ej beräknad – underlag saknas');
+    else if(key==='thermal') addMetric('NIBE F1255',$('myuplink-status')?.textContent||'Status hämtas');
    else if(key==='charger') addMetric('Zaptec Go','Inväntar kontokoppling och API-data');
    else if(key==='water') addMetric('GROHE Sense Guard','Vattenvärden visas separat');
   }
