@@ -478,6 +478,24 @@ function wireEnergySceneNodes(){
   if(pinnedKey)return;
   if(!flow.contains(event.relatedTarget)){hoveredKey=null;sync();}
  });
+ // Tibber's garage marker also receives a capture-phase fallback. This protects
+ // it from nested scene overlays intercepting its normal target events.
+ flow.addEventListener('pointerover',event=>{
+  const button=event.target.closest?.('[data-energy-node="grid"]');
+  if(!button||pinnedKey||button.contains(event.relatedTarget))return;
+  hoveredKey='grid';sync();
+ },true);
+ flow.addEventListener('pointerout',event=>{
+  const button=event.target.closest?.('[data-energy-node="grid"]');
+  if(!button||pinnedKey||button.contains(event.relatedTarget)||panel.contains(event.relatedTarget))return;
+  hoveredKey=null;sync();
+ },true);
+ flow.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-energy-node="grid"]');
+  if(!button)return;
+  event.stopPropagation();
+  pinnedKey=pinnedKey==='grid'?null:'grid';hoveredKey=null;sync();
+ },true);
  $('energy-node-close')?.addEventListener('click',()=>{pinnedKey=null;hoveredKey=null;sync();});
 }
 wireEnergySceneNodes();show(location.hash.slice(1));refreshTibber();refreshMyUplink();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink()}},15000);
