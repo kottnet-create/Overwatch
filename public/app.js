@@ -1,13 +1,13 @@
 'use strict';
 const M=ObservatoryModel,C=window.OBSERVATORY_CONFIG||{},$=id=>document.getElementById(id);
-let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,refreshEnergyNodePanel=()=>{},nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Startar kontroll av myUplink…',nibeRefreshPromise=null,sourceStatuses=[];
+let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,refreshEnergyNodePanel=()=>{},tapoStatus=null,tapoDevices=[],tapoHistory=[],tapoSummary=null,tapoRefreshPromise=null,tapoLastRefreshAt=0,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Startar kontroll av myUplink…',nibeRefreshPromise=null,sourceStatuses=[];
 const text=(id,value)=>$(id).textContent=value;
 const formatTime=at=>new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const value=(n,unit='W')=>Number.isFinite(n)?(unit==='W'?(n/1000).toFixed(2):unit==='%'?Math.round(n):n.toFixed(1)):'—';
 const unitLabel=unit=>unit==='W'?'kW':unit;
 const powerDisplay=n=>Number.isFinite(n)?(Math.abs(n)<1000?Math.round(n)+' W':(n/1000).toFixed(2)+' kW'):'—';
 function message(s){text('message',s);}
-function show(next){view=['overview','thermal','history','connections','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Hemma, i överblick.',thermal:'Värmen, under kontroll.',history:'Historik ger perspektiv.',connections:'Dina anslutna system.',cameras:'Kameror runt hemmet.',connect:'Anpassa Overwatch.'})[view]);render();}
+function show(next){view=['overview','thermal','history','connections','tapo','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Hemma, i överblick.',thermal:'Värmen, under kontroll.',history:'Historik ger perspektiv.',connections:'Dina anslutna system.',tapo:'Tapo / Smart Home.',connect:'Anpassa Overwatch.'})[view]);render();if(view==='tapo')refreshTapo();}
 function card(label,n,unit,note,kind='') {const el=document.createElement('article');el.className='card energy-card '+kind;const l=document.createElement('div');l.className='label';l.textContent=label;const r=document.createElement('div');r.className='reading';r.textContent=typeof n==='string'?n:unit==='W'?powerDisplay(n):value(n,unit);if(unit!=='W'){const u=document.createElement('small');u.textContent=unitLabel(unit);r.append(u);}const p=document.createElement('p');p.textContent=note;el.append(l,r,p);return el;}
 function subset(hours=24){const to=Date.parse(data.samples.at(-1).at);return data.samples.filter(s=>Date.parse(s.at)>=to-hours*3600000);}
 function chart(id,keys,samples){const el=$(id);el.replaceChildren();const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('role','img');svg.setAttribute('aria-label',keys.map(k=>M.metrics[k].label).join(' och ')+' över tid');
@@ -268,6 +268,9 @@ function renderConnectionStatus(){
  const target=$('connection-tibber-status'),detail=$('connection-tibber-detail');
  if(target){const live=Boolean(tibberLive&&tibberLive.latest);target.className='tibber-state'+(live?' online':' offline');target.textContent=live?'ANSLUTEN · LIVE':'NOT ANSLUTEN';}
  if(detail)detail.textContent=$('tibber-detail')?.textContent||'Väntar på Tibber-status.';
+ const tapoTarget=$('connection-tapo-status'),tapoDetail=$('connection-tapo-detail');
+ if(tapoTarget){const count=tapoStatus?.connectedCount??0,total=tapoStatus?.deviceCount??2,connected=Boolean(tapoStatus?.connected);tapoTarget.className='tibber-state'+(connected?' online':' offline');tapoTarget.textContent=connected?'ANSLUTNA':count+'/'+total+' ANSLUTNA';}
+ if(tapoDetail)tapoDetail.textContent=tapoStatus?.lastError||tapoDevices.map(device=>device.name+': '+(device.connected?'ansluten':'frånkopplad')).join(' · ')||'Väntar på lokal status från Tapo-uttagen.';
 }
 async function ptzRequest(path,body={},method='POST'){
  const response=await fetch('./api/cameras/garage/ptz/'+path,{method,headers:{'Content-Type':'application/json'},body:method==='GET'?undefined:JSON.stringify(body),cache:'no-store'});
@@ -301,6 +304,47 @@ function cameraPtzControls(){
 }
 function cameraPanel(camera,large=false){const el=document.createElement('article');el.className='card camera-tile'+(large?' camera-tile-large':'');const head=document.createElement('div');head.className='heading';const left=document.createElement('div'),eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent=camera.location||'KAMERA';const title=document.createElement('h2');title.textContent=camera.name;left.append(eyebrow,title);const badge=document.createElement('span');badge.className='tibber-state '+(camera.status==='live-ready'?'online':'offline');badge.textContent=camera.statusLabel;head.append(left,badge);const preview=document.createElement('div');preview.className='camera-preview';if(camera.playerUrl){const frame=document.createElement('iframe');frame.src=camera.playerUrl;frame.title=camera.name+' live video';frame.loading='lazy';frame.allow='autoplay; fullscreen';frame.referrerPolicy='no-referrer';preview.append(frame);}else{preview.textContent='LIVEVIDEO EJ KONFIGURERAD';}const model=document.createElement('p');model.className='note';model.textContent=camera.model+' · '+camera.note;el.append(head,preview,model);if(large&&camera.id==='garage-c520ws')el.append(cameraPtzControls());return el;}
 async function refreshCameras(){try{const response=await fetch('./api/cameras',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const result=await response.json(),items=Array.isArray(result.cameras)?result.cameras:[];for(const [id,large] of [['camera-home-grid',false],['camera-page-grid',true]]){const host=$(id);if(host)host.replaceChildren(...items.map(c=>cameraPanel(c,large)));}}catch(error){for(const id of ['camera-home-grid','camera-page-grid']){const host=$(id);if(host){const p=document.createElement('p');p.className='note';p.textContent='Kamerastatus saknas: '+error.message;host.replaceChildren(p);}}}}
+const tapoNumber=n=>n!==null&&n!==undefined&&n!==''&&Number.isFinite(Number(n))?new Intl.NumberFormat('sv-SE',{maximumFractionDigits:2}).format(Number(n)):'—';
+function renderTapoPage(){
+ const host=$('tapo-device-grid');if(!host)return;
+ const devices=Array.isArray(tapoSummary?.devices)?tapoSummary.devices:tapoDevices;
+ const connected=devices.filter(device=>device.connected).length;
+ const status=$('tapo-page-status');
+ if(status){status.className='tibber-state'+(connected===devices.length&&devices.length?' online':' offline');status.textContent=connected+'/'+devices.length+' UTTAG ANSLUTNA';}
+ $('tapo-updated').textContent=tapoStatus?.lastSuccessAt?'Senast hämtad '+formatTime(tapoStatus.lastSuccessAt):tapoStatus?.lastError||'Ingen lyckad hämtning ännu';
+ host.replaceChildren();
+ if(!devices.length){const empty=document.createElement('p');empty.className='note';empty.textContent=tapoStatus?.configured===false?'Ange TAPO_USERNAME och TAPO_PASSWORD i den privata .env-filen och starta om Overwatch.':'Inga Tapo-uttag är tillgängliga ännu.';host.append(empty);}
+ for(const device of devices){
+  const tile=document.createElement('article');tile.className='card tapo-device-card';
+  const head=document.createElement('div');head.className='heading';
+  const titleWrap=document.createElement('div'),eyebrow=document.createElement('div');eyebrow.className='eyebrow';eyebrow.textContent=device.model||'TAPO P115';
+  const title=document.createElement('h2');title.textContent=device.name;titleWrap.append(eyebrow,title);
+  const badge=document.createElement('span');badge.className='tibber-state'+(device.connected?' online':' offline');badge.textContent=device.connected?'ANSLUTEN':'FRÅNKOPPLAD';head.append(titleWrap,badge);tile.append(head);
+  const metrics=document.createElement('div');metrics.className='tapo-reading-grid';
+  for(const [label,readingValue,unit] of [['Aktuell effekt',device.currentPowerW,'W'],['Energi idag',device.todayEnergyKwh,'kWh'],['Energi denna månad',device.monthEnergyKwh,'kWh']]){
+   const item=document.createElement('div'),name=document.createElement('span'),reading=document.createElement('strong'),suffix=document.createElement('small');name.textContent=label;reading.textContent=tapoNumber(readingValue);suffix.textContent=unit;item.append(name,reading,suffix);metrics.append(item);
+  }
+  tile.append(metrics);
+  const meta=document.createElement('p');meta.className='note';meta.textContent=device.ip+' · '+(device.deviceOn===null?'Strömstatus okänd':device.deviceOn?'Uttaget är på':'Uttaget är av')+(device.lastError?' · '+device.lastError:'');
+  tile.append(meta);host.append(tile);
+ }
+ const body=$('tapo-history-table');if(body){body.replaceChildren();const rows=[...tapoHistory].slice(-30).reverse();for(const sample of rows){const row=document.createElement('tr');[sample.deviceName,sample.parameterName,tapoNumber(sample.value)+' '+sample.unit,formatTime(sample.sourceAt)].forEach(value=>{const cell=document.createElement('td');cell.textContent=value;row.append(cell);});body.append(row);}if(!rows.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=4;cell.textContent='Ingen historik ännu. Mätvärden visas när uttagen har lästs in.';row.append(cell);body.append(row);}}
+}
+async function refreshTapo(force=false){
+ if(tapoRefreshPromise)return tapoRefreshPromise;
+ if(!force&&Date.now()-tapoLastRefreshAt<5*60*1000)return;
+ tapoRefreshPromise=(async()=>{
+  try{
+   const response=await fetch('./api/tapo/devices',{cache:'no-store'});if(!response.ok)throw new Error('Tapo HTTP '+response.status);
+   const result=await response.json();tapoStatus=result.status||null;tapoDevices=Array.isArray(result.devices)?result.devices:[];tapoLastRefreshAt=Date.now();
+   const [summaryResponse,historyResponse]=await Promise.all([fetch('./api/tapo/summary',{cache:'no-store'}),fetch('./api/tapo/history?hours=720',{cache:'no-store'})]);
+   if(summaryResponse.ok)tapoSummary=await summaryResponse.json();
+   if(historyResponse.ok){const history=await historyResponse.json();tapoHistory=Array.isArray(history.samples)?history.samples:[];}
+  }catch(error){tapoLastRefreshAt=Date.now();tapoStatus={connected:false,lastError:error.message};}
+  renderTapoPage();renderConnectionStatus();
+ })();
+ try{return await tapoRefreshPromise;}finally{tapoRefreshPromise=null;}
+}
 function render(){
  const latest=M.latest(data),v=latest.values,stale=M.age(data)>90000;
  const live=Boolean(tibberLive&&tibberLive.latest);
@@ -506,4 +550,4 @@ function wireEnergySceneNodes(){
  },true);
  $('energy-node-close')?.addEventListener('click',()=>{pinnedKey=null;hoveredKey=null;sync();});
 }
-wireEnergySceneNodes();show(location.hash.slice(1));refreshTibber();refreshMyUplink();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink()}},15000);
+wireEnergySceneNodes();show(location.hash.slice(1));refreshTibber();refreshMyUplink();refreshTapo(true);refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshTapo()}},15000);
