@@ -7,6 +7,7 @@ import {createTibberMonitor} from './tibber.mjs';
 import {createNordPoolPrices} from './nordpool-prices.mjs';
 import {createMyUplink} from './myuplink.mjs';
 import {createNibeHistory} from './nibe-history.mjs';
+import {createTapoMonitor} from './tapo-monitor.mjs';
 import {findNibePointCandidates} from './nibe-point-diagnostics.mjs';
 import {assessTibberSource} from './tibber-quality.mjs';
 import {assessNibeSource} from './nibe-quality.mjs';
@@ -16,7 +17,7 @@ import {getCameraPtzStatus,getCameraPtzDiagnostics,listCameraPresets,moveCamera,
 const root=path.dirname(fileURLToPath(import.meta.url));
 async function readJsonBody(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw new Error('Request body too large.');}if(!raw)return {};const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid request body.');return value;}
 const routes={'/':'index.html','/index.html':'index.html','/favicon.svg':'favicon.svg','/style.css':'style.css','/app.js':'app.js','/model.js':'model.js','/config.js':'config.js','/assets/starter-house.svg':'assets/starter-house.svg'};
-export function createServer({historyFile=path.join(root,'data/history.json'),tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),autoCollect=false}={}){
+export function createServer({historyFile=path.join(root,'data/history.json'),tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),tapoMonitor=createTapoMonitor({root}),autoCollect=false}={}){
  const server=http.createServer(async(req,res)=>{
   const send=(status,body,type='text/plain; charset=utf-8')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self' http://127.0.0.1:1984 http://localhost:1984; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});res.end(req.method==='HEAD'?undefined:body)};
   if(!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(req.headers.host||''))return send(403,'Local host only.');
@@ -36,7 +37,8 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
     const sources=[
      assessTibberSource(tibberMonitor.getStatus()),
      assessNibeSource({accountStatus,latestMeasurements:nibeHistory.getLatest()}),
-     assessNordPoolSource(nordPoolPrices.getStatus())
+     assessNordPoolSource(nordPoolPrices.getStatus()),
+     (()=>{const status=tapoMonitor.getStatus();return {provider:'Tapo',configured:status.configured,connected:status.connected,readOnly:true,usable:status.connected,detail:status.lastError||`${status.connectedCount}/${status.deviceCount} local plugs connected`};})()
     ];
     const counts={usable:sources.filter(source=>source.usable).length,attention:sources.filter(source=>!source.usable).length,total:sources.length};
     return send(200,JSON.stringify({generatedAt:new Date().toISOString(),summary:counts,sources}),'application/json');
@@ -45,6 +47,10 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
     return send(503,JSON.stringify({error:'Source status is temporarily unavailable.'}),'application/json');
    }
   }
+  if(route==='/api/tapo/status'&&req.method==='GET')return send(200,JSON.stringify(tapoMonitor.getStatus()),'application/json');
+  if(route==='/api/tapo/summary'&&req.method==='GET')return send(200,JSON.stringify(tapoMonitor.getSummary()),'application/json');
+  if(route==='/api/tapo/devices'&&req.method==='GET'){const result=await tapoMonitor.refresh();return send(200,JSON.stringify({status:tapoMonitor.getStatus(),devices:tapoMonitor.getDevices(),updated:Boolean(result.updated)}),'application/json');}
+  if(route==='/api/tapo/history'&&req.method==='GET'){const requestedHours=Number(new URL(req.url,'http://localhost').searchParams.get('hours')||24);return send(200,JSON.stringify(tapoMonitor.getHistory(Number.isFinite(requestedHours)?requestedHours:24)),'application/json');}
   if(route==='/api/cameras')return send(200,JSON.stringify({cameras:getPublicCameras()}),'application/json');
   if(route==='/api/cameras/garage/ptz/status'&&req.method==='GET')return send(200,JSON.stringify(getCameraPtzStatus()),'application/json');
   if(route==='/api/cameras/garage/ptz/diagnostics'&&req.method==='GET'){try{return send(200,JSON.stringify(await getCameraPtzDiagnostics()),'application/json');}catch(error){console.error('ONVIF PTZ diagnostics failed:',error);return send(503,JSON.stringify({error:error.message}),'application/json');}}
@@ -80,13 +86,14 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
   const file=path.join(root,'public',name);
   try{const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink())return send(404,'Not found.');const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};return send(200,fs.readFileSync(file),types[path.extname(file)]);}catch{return send(404,'Not found.');}
  });
- let collectTimer=null,retentionTimer=null,collecting=false;
+ let collectTimer=null,tapoTimer=null,retentionTimer=null,collecting=false,collectingTapo=false;
  const collectNibe=async()=>{if(collecting)return;collecting=true;try{const payload=await myUplink.fetchPointData();nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}finally{collecting=false;}};
  // Retention cleanup runs independently of provider polling, including during outages.
  retentionTimer=setInterval(()=>{try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
  retentionTimer.unref?.();
- if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();}
- server.on('close',()=>{if(collectTimer)clearInterval(collectTimer);if(retentionTimer)clearInterval(retentionTimer);tibberMonitor.close();myUplink.close();nibeHistory.close();});
+ const collectTapo=async()=>{if(collectingTapo)return;collectingTapo=true;try{await tapoMonitor.refresh();}catch(error){console.error('Tapo history collection failed:',error.message);}finally{collectingTapo=false;}};
+ if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();collectTapo();tapoTimer=setInterval(collectTapo,60*1000);tapoTimer.unref?.();}
+ server.on('close',()=>{if(collectTimer)clearInterval(collectTimer);if(tapoTimer)clearInterval(tapoTimer);if(retentionTimer)clearInterval(retentionTimer);tibberMonitor.close();myUplink.close();nibeHistory.close();tapoMonitor.close();});
  return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
