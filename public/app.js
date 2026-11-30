@@ -307,6 +307,7 @@ function render(){
  text('clock',new Date().toLocaleString(undefined,{weekday:'short',hour:'2-digit',minute:'2-digit'}));
  text('data-time',live?'Senaste Tibber-mätning · '+formatTime(t.timestamp):(mode==='demo'?'Syntetiska exempeldata':'Senaste importerade mätning')+' · '+formatTime(latest.at));
  text('scene-source',live?'TIBBER · LIVE':mode==='demo'?'SYNTETISK DEMO':'INVÄNTAR DATA');
+ const sceneGrid=$('scene-grid-value');if(sceneGrid)sceneGrid.textContent=live?'Tibber · '+powerDisplay(t.power):mode==='demo'?'Demo · syntetiskt':'Tibber · väntar på live';
  text('subtitle',C.subtitle||'Husets energi. Samlad och begriplig.');
  renderPriceChart();
  renderConnectionStatus();
@@ -401,7 +402,7 @@ $('recorder').onclick=async()=>{try{if(location.protocol==='file:')throw Error('
 if(C.illustration && !/^(?:https?:|\/\/|data:|javascript:)/i.test(C.illustration))$('house-art').src=C.illustration;
 $('house-art').onerror=()=>{$('house-art').onerror=null;$('house-art').src='./assets/starter-house.svg';message('Den anpassade illustrationen kunde inte visas. Standardillustrationen används i stället.')};
 function wireEnergySceneNodes(){
- const flow=document.querySelector('.scene-flow'),panel=$('energy-node-detail');
+ const flow=document.querySelector('.scene'),panel=$('energy-node-detail');
  if(!flow||!panel)return;
  const details={
   solar:{kicker:'SOLCELLER / HUAWEI',title:'Solproduktion',copy:'Huawei FusionSolar är ännu inte anslutet till Overwatch. Produktion visas först när API-åtkomst och mätvärden har verifierats.'},
