@@ -267,12 +267,12 @@ function renderOverviewSources(){
 function renderConnectionStatus(){
  const target=$('connection-tibber-status'),detail=$('connection-tibber-detail');
  if(target){const live=Boolean(tibberLive&&tibberLive.latest);target.className='tibber-state'+(live?' online':' offline');target.textContent=live?'ANSLUTEN · LIVE':'NOT ANSLUTEN';}
- if(detail)detail.textContent=$('tibber-detail')?.textContent||'Väntar på Tibber-status.';
+ if(detail)detail.textContent=tibberLive?'Tibber Pulse tar emot live-data. Historik sparas lokalt.':'Ingen aktuell live-mätning från Tibber just nu.';
  const tapoTarget=$('connection-tapo-status'),tapoDetail=$('connection-tapo-detail');
  if(tapoTarget){const count=tapoStatus?.connectedCount??0,total=tapoStatus?.deviceCount??2,connected=Boolean(tapoStatus?.connected);tapoTarget.className='tibber-state'+(connected?' online':' offline');tapoTarget.textContent=connected?'ANSLUTNA':count+'/'+total+' ANSLUTNA';}
  if(tapoDetail)tapoDetail.textContent=tapoStatus?.lastError||tapoDevices.map(device=>device.name+': '+(device.connected?'ansluten':'frånkopplad')).join(' · ')||'Väntar på lokal status från Tapo-uttagen.';
  const sourceCard=(provider,statusId,detailId)=>{const item=sourceStatuses.find(source=>source.provider===provider),badge=$(statusId),description=$(detailId);if(!badge)return;const quality=item?.dataQuality||'missing',labels={fresh:['AKTUELL','online'],partial:['DELVIS','offline'],stale:['GAMMAL DATA','offline'],missing:['SAKNAS','offline'],invalid:['OGILTIG','offline']};const [label,cls]=labels[quality]||[item?.usable?'AKTUELL':'OKÄND',item?.usable?'online':'offline'];badge.className='tibber-state '+cls;badge.textContent=label;if(description)description.textContent=item?.detail||item?.lastError||(item?.usable?'Verifierad status mottagen.':'Ingen verifierad status tillgänglig.');};
- sourceCard('GROHE','connection-grohe-status','connection-grohe-detail');
+ const groheBadge=$('connection-grohe-status'),groheDetail=$('connection-grohe-detail');if(groheBadge){const connected=Boolean(groheStatus?.connected);groheBadge.className='tibber-state '+(connected?'online':'offline');groheBadge.textContent=connected?'ANSLUTEN':'SAKNAS';}if(groheDetail)groheDetail.textContent=groheStatus?.lastError||(groheStatus?.connected?`${groheStatus.deviceCount??groheDevices.length} enheter hittade · read-only`:'Ingen verifierad status tillgänglig.');
  sourceCard('Nord Pool (Spotpris.nu)','connection-nordpool-status','connection-nordpool-detail');
 }
 async function ptzRequest(path,body={},method='POST'){
