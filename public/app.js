@@ -628,4 +628,4 @@ function wireEnergySceneNodes(){
  },true);
  $('energy-node-close')?.addEventListener('click',()=>{pinnedKey=null;hoveredKey=null;sync();});
 }
-wireEnergySceneNodes();show(location.hash.slice(1));refreshTibber();refreshMyUplink();refreshGrohe(true);refreshTapo(true);refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshTapo()}},15000);
+wireEnergySceneNodes();show(location.hash.slice(1));refreshTibber();refreshMyUplink();refreshGrohe(true);refreshTapo(true);refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshGrohe();refreshTapo()}},15000);
