@@ -193,3 +193,11 @@
  .dashboard-topline .energy-card p{font-size:9px}
  .daylight-card{padding:13px}
 }
+
+.flow-node.charger-node{border-color:#e6c52e;color:#ffe46e}
+.flow-node.water-node{border-color:#42b8d7;color:#82e4ff}
+@media(max-width:850px){
+ .scene-flow{flex-wrap:wrap;bottom:104px;left:3%;right:3%}
+ .scene-flow .flow-line{max-width:22px;flex:0 1 16px}
+ .scene-flow .flow-node{font-size:9px;padding:6px 7px}
+}
