@@ -193,11 +193,14 @@ async function refreshTibber(){
 function tibberChart(id,samples,hours=24){
  const el=$(id);el.replaceChildren();
  const end=Date.now(),start=end-hours*3600000,rows=samples.filter(s=>Date.parse(s.timestamp)>=start&&Date.parse(s.timestamp)<=end);
- const keys=[{key:'power',label:'Tibbers nät­effekt',color:'#ff7a24'}];
+ const keys=[
+  {key:'power',label:'Nätimport / förbrukning',color:'#ff7a24'},
+  {key:'powerProduction',label:'Nätproduktion (A−)',color:'#63a9d8'}
+ ].filter(k=>rows.some(s=>Number.isFinite(s[k.key])));
  const values=rows.flatMap(s=>keys.map(k=>s[k.key])).filter(Number.isFinite);
  if(rows.length<2||!values.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=rows.length?'Samlar in fler live-mätvärden till diagrammet.':'Tibber-historik samlas in. Låt Overwatch vara igång.';el.append(empty);return;}
  let min=Math.min(...values),max=Math.max(...values);const spread=max-min;const pad=spread>0?spread*.12:Math.max(Math.abs(max)*.12,1);min-=pad;max+=pad;
- const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('role','img');svg.setAttribute('aria-label','Tibbers näteffekt över tid');
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('role','img');svg.setAttribute('aria-label','Tibbers nätimport och nettoproduktion över tid');
  const add=(tag,attrs,txt)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(txt!==undefined)e.textContent=txt;svg.append(e);return e;};
  for(let i=0;i<=3;i++){const y=20+i*58;add('line',{x1:48,x2:780,y1:y,y2:y,stroke:'#35432f'});add('text',{x:2,y:y+4},((max-i*(max-min)/3)/1000).toFixed(1));}
  for(const k of keys){let segment=[],prev=null;const flush=()=>{if(segment.length>1)add('polyline',{points:segment.map(p=>p.join(',')).join(' '),fill:'none',stroke:k.color,'stroke-width':2,'stroke-linejoin':'round'});segment=[];};for(const s of rows){const n=s[k.key],at=Date.parse(s.timestamp);if(!Number.isFinite(n)){flush();prev=null;continue;}if(prev!==null&&at-prev>10*60*1000)flush();segment.push([48+(at-start)/Math.max(1,end-start)*732,20+(max-n)/(max-min)*174]);prev=at;}flush();}
@@ -426,7 +429,9 @@ function wireEnergySceneNodes(){
    const peak=$('tibber-peak')?.textContent||'—';
    const phases=['l1','l2','l3'].map((phase,i)=>'L'+(i+1)+' '+($('phase-current-'+phase)?.textContent||'—')).join(' · ');
    const measuredText=measuredAt?' Senaste mätning: '+new Date(measuredAt).toLocaleTimeString()+'.':'';
-   copy='Tibber Pulse · '+status+'. Rapporterad näteffekt: '+power+'. Medelvärde: '+average+'. Toppeffekt: '+peak+'. Fasströmmar: '+phases+'.'+measuredText+' Värdet beskriver nätanslutningen och ska inte tolkas som hela husets förbrukning.';
+   const production=tibberLive?.latest?.powerProduction;
+   const productionText=Number.isFinite(production)?powerDisplay(production):'Saknas';
+   copy='Tibber Pulse · '+status+'. Rapporterad nätimport/förbrukning: '+power+'. Netto nätproduktion (A−): '+productionText+'. Medelvärde: '+average+'. Toppeffekt: '+peak+'. Fasströmmar: '+phases+'.'+measuredText+' Import/förbrukning och nettoproduktion visas som separata API-värden; de summeras eller omtolkas inte till husets totala förbrukning.';
   }
   $('energy-node-copy').textContent=copy;
   const metrics=$('energy-node-metrics');
@@ -434,7 +439,9 @@ function wireEnergySceneNodes(){
    metrics.replaceChildren();
    const addMetric=(label,val)=>{const row=document.createElement('div');row.className='energy-node-metric';const name=document.createElement('span');name.textContent=label;const reading=document.createElement('strong');reading.textContent=val;row.append(name,reading);metrics.append(row);};
    if(key==='grid'){
-    addMetric('Aktuell näteffekt',$('tibber-power')?.textContent||'—');
+    addMetric('Nätimport / förbrukning',$('tibber-power')?.textContent||'—');
+    const production=tibberLive?.latest?.powerProduction;
+    addMetric('Netto nätproduktion (A−)',Number.isFinite(production)?powerDisplay(production):'Saknas');
     addMetric('Medelvärde',$('tibber-average')?.textContent||'—');
     addMetric('Toppeffekt',$('tibber-peak')?.textContent||'—');
     for(let i=0;i<3;i++){const phase='l'+(i+1);addMetric('Fas '+(i+1),$('phase-current-'+phase)?.textContent||'—');}
