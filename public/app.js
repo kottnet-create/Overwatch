@@ -398,6 +398,7 @@ async function refreshGrohe(force=false){
    groheLastRefreshAt=Date.now();groheStatus={connected:false,lastError:error.message};groheSummary=groheSummary||null;
   }
   renderWaterOverview();
+  renderSceneCallouts();
   if(view==='grohe')renderGrohePage();
  })();
  try{return await groheRefreshPromise;}finally{groheRefreshPromise=null;}
