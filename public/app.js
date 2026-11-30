@@ -450,28 +450,31 @@ function wireEnergySceneNodes(){
   flow.querySelectorAll('[data-energy-node]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.energyNode===key)));
  }
  function sync(){const key=pinnedKey||hoveredKey;if(key)show(key);else close();}
- flow.addEventListener('pointerover',event=>{
-  const button=event.target.closest('[data-energy-node]');if(!button||pinnedKey)return;
-  if(button!==event.relatedTarget?.closest?.('[data-energy-node]')){hoveredKey=button.dataset.energyNode;sync();}
- });
- flow.addEventListener('pointerout',event=>{
-  const button=event.target.closest('[data-energy-node]');if(!button||pinnedKey)return;
-  if(!button.contains(event.relatedTarget)&&!panel.contains(event.relatedTarget)){hoveredKey=null;sync();}
- });
- flow.addEventListener('click',event=>{
-  const button=event.target.closest('[data-energy-node]');if(!button)return;
-  const key=button.dataset.energyNode;
-  pinnedKey=pinnedKey===key?null:key;hoveredKey=pinnedKey?null:key;sync();
+ // Bind directly to each marker so both overlay callouts and flow buttons work.
+ flow.querySelectorAll('[data-energy-node]').forEach(button=>{
+  button.addEventListener('pointerenter',()=>{
+   if(pinnedKey)return;
+   hoveredKey=button.dataset.energyNode;sync();
+  });
+  button.addEventListener('pointerleave',event=>{
+   if(pinnedKey)return;
+   if(!panel.contains(event.relatedTarget)){hoveredKey=null;sync();}
+  });
+  button.addEventListener('focus',()=>{
+   if(!pinnedKey){hoveredKey=button.dataset.energyNode;sync();}
+  });
+  button.addEventListener('blur',event=>{
+   if(pinnedKey)return;
+   if(!flow.contains(event.relatedTarget)&&!panel.contains(event.relatedTarget)){hoveredKey=null;sync();}
+  });
+  button.addEventListener('click',()=>{
+   const key=button.dataset.energyNode;
+   pinnedKey=pinnedKey===key?null:key;
+   hoveredKey=null;sync();
+  });
  });
  panel.addEventListener('pointerenter',()=>{if(!pinnedKey&&hoveredKey)show(hoveredKey);});
  panel.addEventListener('pointerleave',event=>{
-  if(pinnedKey)return;
-  if(!flow.contains(event.relatedTarget)){hoveredKey=null;sync();}
- });
- flow.addEventListener('focusin',event=>{
-  const button=event.target.closest('[data-energy-node]');if(button&&!pinnedKey){hoveredKey=button.dataset.energyNode;sync();}
- });
- flow.addEventListener('focusout',event=>{
   if(pinnedKey)return;
   if(!flow.contains(event.relatedTarget)){hoveredKey=null;sync();}
  });
