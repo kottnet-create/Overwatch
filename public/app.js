@@ -194,7 +194,7 @@ function tibberChart(id,samples,hours=24){
  const el=$(id);el.replaceChildren();
  const end=Date.now(),start=end-hours*3600000,rows=samples.filter(s=>Date.parse(s.timestamp)>=start&&Date.parse(s.timestamp)<=end);
  const keys=[
-  {key:'power',label:'Nätimport / förbrukning',color:'#ff7a24'},
+  {key:'power',label:'Förbrukning (Tibber power)',color:'#ff7a24'},
   {key:'powerProduction',label:'Nätproduktion (A−)',color:'#63a9d8'}
  ].filter(k=>rows.some(s=>Number.isFinite(s[k.key])));
  const values=rows.flatMap(s=>keys.map(k=>s[k.key])).filter(Number.isFinite);
@@ -431,7 +431,7 @@ function wireEnergySceneNodes(){
    const measuredText=measuredAt?' Senaste mätning: '+new Date(measuredAt).toLocaleTimeString()+'.':'';
    const production=tibberLive?.latest?.powerProduction;
    const productionText=Number.isFinite(production)?powerDisplay(production):'Saknas';
-   copy='Tibber Pulse · '+status+'. Rapporterad nätimport/förbrukning: '+power+'. Netto nätproduktion (A−): '+productionText+'. Medelvärde: '+average+'. Toppeffekt: '+peak+'. Fasströmmar: '+phases+'.'+measuredText+' Import/förbrukning och nettoproduktion visas som separata API-värden; de summeras eller omtolkas inte till husets totala förbrukning.';
+   copy='Tibber Pulse · '+status+'. Rapporterad förbrukning (power): '+power+'. Netto nätproduktion (A−): '+productionText+'. Medelvärde: '+average+'. Toppeffekt: '+peak+'. Fasströmmar: '+phases+'.'+measuredText+' Import/förbrukning och nettoproduktion visas som separata API-värden; de summeras eller omtolkas inte till husets totala förbrukning.';
   }
   $('energy-node-copy').textContent=copy;
   const metrics=$('energy-node-metrics');
@@ -439,7 +439,7 @@ function wireEnergySceneNodes(){
    metrics.replaceChildren();
    const addMetric=(label,val)=>{const row=document.createElement('div');row.className='energy-node-metric';const name=document.createElement('span');name.textContent=label;const reading=document.createElement('strong');reading.textContent=val;row.append(name,reading);metrics.append(row);};
    if(key==='grid'){
-    addMetric('Nätimport / förbrukning',$('tibber-power')?.textContent||'—');
+    addMetric('Förbrukning (Tibber power)',$('tibber-power')?.textContent||'—');
     const production=tibberLive?.latest?.powerProduction;
     addMetric('Netto nätproduktion (A−)',Number.isFinite(production)?powerDisplay(production):'Saknas');
     addMetric('Medelvärde',$('tibber-average')?.textContent||'—');
