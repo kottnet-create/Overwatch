@@ -1,6 +1,6 @@
 # Estimated load: water pump + Radonett
 
-Status: design agreed; implementation not yet started.
+Status: backend observation mode implemented; not calibrated and not integrated into dashboard.
 Branch: feature/grohe-water-monitoring
 Date: 2026-11-30
 
@@ -146,3 +146,17 @@ Do not present false precision. Round estimates to a sensible level based on obs
 - Estimates are never added to measured whole-home consumption.
 - All outputs are explicitly marked as estimates and include data-quality information.
 - Unit tests cover sparse GROHE samples, stable pressure with an electrical signature, pressure recovery with power increase, unrelated concurrent load changes, stale data, time skew, gaps and no-double-counting behavior.
+
+## Backend implementation (2026-11-30)
+
+Implemented on `feature/grohe-water-monitoring`:
+
+- `water-system-estimator.mjs`: pure observation analyzer; no writes or provider calls.
+- `test/water-system-estimator.test.mjs`: unit tests for observation-only output, pressure recovery candidates, stable-pressure power steps, sample gaps and stale data.
+- `GET /api/estimated-loads/water-system?hours=720`: read-only JSON endpoint combining existing Tibber and GROHE histories.
+- No dashboard files changed.
+- No estimated watts or kWh are emitted yet. The endpoint reports sample coverage, freshness, pressure-recovery candidates and power steps during approximately stable pressure.
+- Pressure and power thresholds are heuristic event-detection thresholds only; they are not calibrated device signatures and must not be interpreted as proof of pump/Radonett operation.
+- No derived measurement persistence is added yet. The output is recomputed from source histories, preserving the existing provider data as the only stored measurements.
+
+Local test execution has not yet been performed for these commits. Run `npm.cmd test` from the project directory before relying on the implementation.
