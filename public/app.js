@@ -400,4 +400,31 @@ $('export').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type
 $('recorder').onclick=async()=>{try{if(location.protocol==='file:')throw Error('Starta den lokala servern med npm start och öppna sedan adressen som visas.');const response=await fetch('./api/history',{cache:'no-store'});if(!response.ok)throw Error('Recorder history is unavailable. Start the included local server och recorder; see README.');const next=M.validate(await response.json());data=next;mode='recorder';message('Hämtade local recorder history. Click again to refresh; this is a snapshot.');render()}catch(e){message(e.message)}};
 if(C.illustration && !/^(?:https?:|\/\/|data:|javascript:)/i.test(C.illustration))$('house-art').src=C.illustration;
 $('house-art').onerror=()=>{$('house-art').onerror=null;$('house-art').src='./assets/starter-house.svg';message('Den anpassade illustrationen kunde inte visas. Standardillustrationen används i stället.')};
-show(location.hash.slice(1));refreshTibber();refreshMyUplink();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink()}},15000);
+function wireEnergySceneNodes(){
+ const flow=document.querySelector('.scene-flow'),panel=$('energy-node-detail');
+ if(!flow||!panel)return;
+ const details={
+  solar:{kicker:'SOLCELLER / HUAWEI',title:'Solproduktion',copy:'Huawei FusionSolar är ännu inte anslutet till Overwatch. Produktion visas först när API-åtkomst och mätvärden har verifierats.'},
+  home:{kicker:'HUS / ENERGIBALANS',title:'Husets förbrukning',copy:'Total husförbrukning är ännu inte tillgänglig. Den beräknas inte förrän solproduktion, nätflöde och batteriets effekt finns som färska och tidsmässigt samordnade mätvärden.'},
+  battery:{kicker:'BATTERI / EMALDO',title:'Batterilager',copy:'Emaldo Power Store är identifierat, men API-åtkomst är ännu inte bekräftad. Laddnivå och effekt visas när verifierade mätvärden finns.'},
+  grid:{kicker:'ELNÄT / TIBBER PULSE',title:'Nätanslutning',copy:'Tibber Pulse-status och fasvärden visas här när de finns tillgängliga.'}
+ };
+ function close(){panel.hidden=true;flow.querySelectorAll('[data-energy-node]').forEach(b=>b.setAttribute('aria-expanded','false'));}
+ flow.addEventListener('click',event=>{
+  const button=event.target.closest('[data-energy-node]');if(!button)return;
+  const key=button.dataset.energyNode,info=details[key];if(!info)return;
+  const wasOpen=!panel.hidden&&button.getAttribute('aria-expanded')==='true';
+  close();if(wasOpen)return;
+  $('energy-node-kicker').textContent=info.kicker;$('energy-node-title').textContent=info.title;
+  let copy=info.copy;
+  if(key==='grid'){
+   const status=$('connection-tibber-status')?.textContent||'STATUS OKÄND';
+   const power=$('tibber-power')?.textContent||'—';
+   const phases=['l1','l2','l3'].map((phase,i)=>'L'+(i+1)+' '+($('phase-current-'+phase)?.textContent||'—')).join(' · ');
+   copy=info.copy+' Anslutning: '+status+'. Aktuell effekt: '+power+'. Fasströmmar: '+phases+'.';
+  }
+  $('energy-node-copy').textContent=copy;panel.hidden=false;button.setAttribute('aria-expanded','true');
+ });
+ $('energy-node-close')?.addEventListener('click',close);
+}
+wireEnergySceneNodes();show(location.hash.slice(1));refreshTibber();refreshMyUplink();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink()}},15000);
