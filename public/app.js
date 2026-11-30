@@ -431,7 +431,7 @@ function wireEnergySceneNodes(){
  });
  flow.addEventListener('pointerout',event=>{
   const button=event.target.closest('[data-energy-node]');if(!button||pinnedKey)return;
-  if(!button.contains(event.relatedTarget)){hoveredKey=null;sync();}
+  if(!button.contains(event.relatedTarget)&&!panel.contains(event.relatedTarget)){hoveredKey=null;sync();}
  });
  flow.addEventListener('click',event=>{
   const button=event.target.closest('[data-energy-node]');if(!button)return;
