@@ -418,13 +418,13 @@ function wireEnergySceneNodes(){
   const info=details[key];if(!info)return;
   $('energy-node-kicker').textContent=info.kicker;$('energy-node-title').textContent=info.title;
   let copy=info.copy;
+  const measuredAt=tibberLive?.latest?.timestamp;
   if(key==='grid'){
    const status=$('tibber-status')?.textContent||'STATUS OKÄND';
    const power=$('tibber-power')?.textContent||'—';
    const average=$('tibber-average')?.textContent||'—';
    const peak=$('tibber-peak')?.textContent||'—';
    const phases=['l1','l2','l3'].map((phase,i)=>'L'+(i+1)+' '+($('phase-current-'+phase)?.textContent||'—')).join(' · ');
-   const measuredAt=tibberLive?.latest?.timestamp;
    const measuredText=measuredAt?' Senaste mätning: '+new Date(measuredAt).toLocaleTimeString()+'.':'';
    copy='Tibber Pulse · '+status+'. Rapporterad näteffekt: '+power+'. Medelvärde: '+average+'. Toppeffekt: '+peak+'. Fasströmmar: '+phases+'.'+measuredText+' Värdet beskriver nätanslutningen och ska inte tolkas som hela husets förbrukning.';
   }
