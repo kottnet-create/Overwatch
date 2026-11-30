@@ -312,11 +312,11 @@ function render(){
  renderConnectionStatus();
  $('scene-source').textContent=live?'TIBBER · LIVE':mode==='demo'?'SYNTETISK DEMO':'INVÄNTAR DATA';
  if(live){
-  $('energy-cards').replaceChildren(card('NÄTEFFEKT · TIBBER',t.power,'W','Tibbers rapporterade momentana effektvärde.','grid'),card('MEDELEFFEKT',t.averagePower,'W','Tibbers medelvärde i aktuell mätperiod.','load'),card('TOPPEFFEKT',t.maxPower,'W','Tibbers högsta rapporterade effekt.','battery'),card('SOLPRODUKTION','Ej tillgänglig','W','Väntar på verifierad Huawei-data.','solar'));
+  $('energy-cards').replaceChildren(card('HUSETS FÖRBRUKNING',null,'kW','Vilande · kräver verifierad energibalans.','load'),card('BATTERI · EMALDO',null,'%','Vilande · väntar på verifierad laddnivå och effekt.','battery'),card('ELNÄT · TIBBER',t.power,'W','Tibbers rapporterade nätvärde. Inte hela husets förbrukning.','grid'),card('LADDBOX · ZAPTEC',null,'kW','Vilande · Zaptec Go är ännu inte ansluten.','solar'));
  }else if(mode==='demo'){
   $('energy-cards').replaceChildren(card('DEMO · SOLPRODUKTION',v.solar,'W','Syntetiskt demoexempel – inte en verklig mätning.','solar'),card('DEMO · HUSFÖRBRUKNING',v.siteLoad,'W','Syntetiskt demoexempel – inte en verklig mätning.','load'),card('DEMO · NÄTUTBYTE',v.gridNet,'W','Syntetiskt demoexempel – inte en verklig mätning.','grid'),card('DEMO · BATTERINIVÅ',v.batterySOC,'%','Syntetiskt demoexempel – inte en verklig mätning.','battery'));
  }else{
-  $('energy-cards').replaceChildren(card('SOLPRODUKTION',null,'W','Ingen verifierad livekälla.','solar'),card('HUSFÖRBRUKNING',null,'W','Kräver verifierad energibalans.','load'),card('NÄTEFFEKT',null,'W','Väntar på aktuell Tibber-mätning.','grid'),card('BATTERI',null,'%','Väntar på verifierad Emaldo-data.','battery'));
+  $('energy-cards').replaceChildren(card('HUSETS FÖRBRUKNING',null,'kW','Vilande · kräver verifierad energibalans.','load'),card('BATTERI · EMALDO',null,'%','Vilande · väntar på verifierad laddnivå och effekt.','battery'),card('ELNÄT · TIBBER',null,'W','Väntar på aktuell mätning.','grid'),card('LADDBOX · ZAPTEC',null,'kW','Vilande · Zaptec Go är ännu inte ansluten.','solar'));
  }
  const setValue=(id,n)=>{const el=$(id);if(el)el.textContent=Number.isFinite(n)?powerDisplay(n):'—';};
  setValue('balance-grid',live?t.power:null);setValue('balance-solar',null);setValue('balance-battery',null);
