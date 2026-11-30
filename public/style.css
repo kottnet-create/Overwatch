@@ -428,3 +428,54 @@
  .reference-dashboard .reference-lower .chart,
  .reference-dashboard .reference-lower .price-chart{height:130px;min-height:130px}
 }
+
+/* Final spot-price layout correction: vertical KPIs and genuinely wide chart */
+.reference-dashboard .reference-lower>.price-card{
+ grid-template-columns:minmax(210px,260px) minmax(0,1fr)!important;
+ grid-template-areas:"heading heading" "summary chart" "alert chart" "legend legend" "detail detail"!important;
+}
+.reference-dashboard .reference-lower .price-summary{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:stretch!important;
+ gap:12px!important;
+ width:100%!important;
+ min-width:0!important;
+ margin:8px 0!important;
+}
+.reference-dashboard .reference-lower .price-summary>div{
+ display:block!important;
+ width:100%!important;
+ min-width:0!important;
+ padding:8px 12px!important;
+ border-left:2px solid var(--orange)!important;
+}
+.reference-dashboard .reference-lower .price-summary span{display:block!important}
+.reference-dashboard .reference-lower .price-summary strong{
+ display:block!important;
+ white-space:normal!important;
+ overflow-wrap:anywhere!important;
+ font-size:clamp(20px,1.8vw,28px)!important;
+ line-height:1.25!important;
+}
+.reference-dashboard .reference-lower .price-chart{
+ width:100%!important;
+ min-width:0!important;
+ height:500px!important;
+ min-height:500px!important;
+ max-width:none!important;
+}
+.reference-dashboard .reference-lower .price-chart svg{
+ display:block!important;
+ width:100%!important;
+ max-width:none!important;
+ height:100%!important;
+}
+@media(max-width:700px){
+ .reference-dashboard .reference-lower>.price-card{
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-areas:"heading" "summary" "alert" "chart" "legend" "detail"!important;
+ }
+ .reference-dashboard .reference-lower .price-summary{display:flex!important;flex-direction:column!important}
+ .reference-dashboard .reference-lower .price-chart{height:320px!important;min-height:320px!important}
+}
