@@ -151,3 +151,45 @@
 .energy-node-detail button{flex:0 0 auto;font-size:10px;padding:5px 8px}
 .energy-node-detail[hidden]{display:none}
 @media(max-width:700px){.energy-node-detail{bottom:150px;left:10px;right:10px;width:auto;padding:12px}.energy-node-detail p{font-size:10px}.scene-flow .flow-node{min-width:0}}
+
+
+/* Expanded reference-inspired dashboard: top status strip, house canvas and dormant sources */
+.dashboard-topline{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(260px,1fr);gap:14px;align-items:stretch;margin:0 0 16px}
+.dashboard-topline .energy-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dashboard-topline .energy-card{background:linear-gradient(145deg,#191b1e,#101215);border:1px solid #3b4148;border-radius:9px;padding:15px 13px;box-shadow:0 8px 22px #0005}
+.dashboard-topline .energy-card .label{font-size:9px;letter-spacing:.8px}
+.dashboard-topline .energy-card .reading{font-size:clamp(20px,2vw,31px);margin:8px 0 5px}
+.dashboard-topline .energy-card p{font-size:10px;line-height:1.45}
+.daylight-card{padding:15px 17px;background:linear-gradient(150deg,#17191c,#0d1013);border-color:#3a4148}
+.daylight-card .heading{margin-bottom:8px}.daylight-card .heading h2{font-size:16px}
+.weather-placeholder,.water-placeholder{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px dashed #55504a;border-radius:5px;background:#111417}
+.weather-placeholder strong,.water-placeholder strong{display:block;font-size:12px;font-weight:550}
+.weather-placeholder small,.water-placeholder small{display:block;color:var(--muted);font-size:10px;line-height:1.5;margin-top:3px}
+.weather-symbol,.water-symbol{font-size:25px;color:#ffad35;min-width:30px;text-align:center}
+.sun-arc{height:42px;margin:6px 6px 0;position:relative;overflow:hidden}
+.sun-arc:before{content:'';position:absolute;left:8%;right:8%;bottom:-35px;height:68px;border:2px solid #bd6b25;border-bottom:0;border-radius:100px 100px 0 0}
+.sun-arc span{position:absolute;width:9px;height:9px;right:17%;top:12px;border-radius:50%;background:#ffbf35;box-shadow:0 0 12px #ff9a22}
+.sun-times{display:grid;gap:4px}
+.sun-times>div{display:flex;justify-content:space-between;gap:10px;font-size:10px}
+.sun-times span{color:var(--muted)}.sun-times strong{font-weight:550}
+.overview-grid.dashboard-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+.overview-grid .scene{width:100%;min-height:0}
+.overview-grid .scene img{aspect-ratio:16/9;max-height:none;object-fit:cover}
+.energy-overview{max-width:760px;margin:0 auto;width:100%}
+.balance-card{background:linear-gradient(145deg,#17191b,#101316)}
+.phase-card,.price-card,.overview-lower,.water-summary{margin-top:14px}
+.overview-lower{grid-template-columns:minmax(0,1.3fr) minmax(260px,.8fr)}
+.water-summary{border-color:#315565;background:linear-gradient(120deg,#10191d,#141619)}
+.water-symbol{color:#55c9ed}
+@media(max-width:1100px){
+ .dashboard-topline{grid-template-columns:1fr}
+ .dashboard-topline .energy-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .overview-lower{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+ .dashboard-topline .energy-cards{grid-template-columns:1fr 1fr;gap:7px}
+ .dashboard-topline .energy-card{padding:11px 9px}
+ .dashboard-topline .energy-card .reading{font-size:21px}
+ .dashboard-topline .energy-card p{font-size:9px}
+ .daylight-card{padding:13px}
+}
