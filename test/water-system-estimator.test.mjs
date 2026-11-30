@@ -25,8 +25,8 @@ test('returns observation mode and never fabricates a power or energy estimate',
 
 test('flags pressure recovery with aligned power evidence as a candidate only', () => {
   const result = analyzeWaterSystemLoad({
-    tibberSamples: tibber([[-10, 500], [-5, 520], [0, 900], [5, 950]]),
-    groheSamples: grohe([[-10, 3.2], [0, 4.1]]),
+    tibberSamples: tibber([[-15, 500], [-10, 520], [-5, 900], [0, 950]]),
+    groheSamples: grohe([[-5, 3.2], [0, 4.1]]),
     now: base + 5 * 60000,
   });
   const event = result.observations.pressureEvents[0];
