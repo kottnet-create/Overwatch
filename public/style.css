@@ -520,3 +520,13 @@
 .grohe-reading-grid strong{display:block;font-size:22px;font-weight:600;margin-top:5px}
 .grohe-water-history{margin-top:18px}
 .grohe-inventory{margin-top:18px}
+
+/* NIBE marker on the house scene */
+.reference-dashboard .heatpump-callout{left:63%;top:47%;border-color:rgba(120,190,220,.9)}
+.reference-dashboard .heatpump-callout b{color:#a9dcf5}
+.reference-dashboard .scene-flow .heatpump-node{border-color:#6b9db6}
+@media(min-width:851px) and (max-width:1250px){
+ .reference-dashboard .scene-callout{min-width:104px;max-width:145px;padding:6px 8px}
+ .reference-dashboard .scene-callout b{font-size:8px}
+ .reference-dashboard .scene-callout span{font-size:8px}
+}
