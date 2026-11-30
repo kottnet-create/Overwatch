@@ -499,3 +499,24 @@
 .tapo-reading-grid small{color:var(--muted);font-size:11px;margin-left:5px}
 @media(max-width:850px){.tapo-device-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.tapo-reading-grid{grid-template-columns:1fr 1fr}.tapo-reading-grid>div:first-child{grid-column:1/-1}}
+
+
+/* Restored GROHE water monitoring page */
+/* GROHE water monitoring */
+.water-home{margin-top:20px}
+.water-heading-actions{display:flex;align-items:center;gap:12px}
+.water-summary-grid,.grohe-reading-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.water-summary-grid>div,.grohe-reading-grid>div{background:#1b1f23;border:1px solid var(--line);border-radius:5px;padding:14px;min-width:0}
+.water-summary-grid span,.grohe-reading-grid span{display:block;color:var(--muted);font-size:11px}
+.water-summary-grid strong{display:inline-block;font-size:27px;font-weight:600;letter-spacing:-.7px;margin-top:5px}
+.water-summary-grid small{color:var(--muted);font-size:11px;margin-left:5px}
+.water-chart{min-height:180px;margin-top:8px}
+.water-chart svg{width:100%;height:auto;max-height:230px;overflow:visible}
+.water-chart svg text{fill:var(--muted);font:10px ui-monospace,monospace}
+.grohe-status-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 16px}
+.grohe-device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grohe-device-card{min-width:0}
+.grohe-reading-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+.grohe-reading-grid strong{display:block;font-size:22px;font-weight:600;margin-top:5px}
+.grohe-water-history{margin-top:18px}
+.grohe-inventory{margin-top:18px}
