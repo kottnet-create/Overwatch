@@ -524,7 +524,7 @@ function render(){
 }
 for(const [key,m] of Object.entries(M.metrics)){const o=document.createElement('option');o.value=key;o.textContent=m.label;$('metric').append(o)}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.view});document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go});window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
-$('metric').onchange=render;$('overview-range').onchange=render;$('myuplink-refresh')?.addEventListener('click',refreshMyUplink);
+$('metric').onchange=render;$('overview-range').onchange=render;
 $('demo').onclick=()=>{data=M.demo();mode='demo';message('Demot har återställts. Alla värden är syntetiska.');render()};
 $('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>2*1024*1024)throw Error('Filen är för stor. Den måste vara mindre än 2 MB.');const next=M.validate(JSON.parse(await f.text()));data=next;mode='import';message('Importerade '+data.samples.length+' mätvärden. De finns kvar i den här fliken; exportera för att spara en kopia.');render()}catch(error){message('Kunde inte importera: '+error.message)}finally{e.target.value=''}};
 $('export').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=mode==='demo'?'observatory-synthetic-demo.json':'observatory-readings.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Aktuella mätvärden har exporterats. Kontrollera dina egna mätvärden innan du delar filen.');};
