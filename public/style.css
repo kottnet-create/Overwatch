@@ -338,10 +338,19 @@
 /* Compact reference-style instrument row below the house */
 .reference-dashboard .reference-lower{
  display:grid;
- grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) minmax(210px,.82fr) minmax(210px,.82fr);
+ grid-template-columns:repeat(3,minmax(0,1fr));
  gap:10px;
  margin-top:10px;
  align-items:stretch;
+}
+.reference-dashboard .reference-lower>.card:not(.price-card){order:1}
+.reference-dashboard .reference-lower>.price-card{
+ grid-column:1 / -1;
+ order:2;
+}
+.reference-dashboard .reference-lower .price-chart{
+ height:280px;
+ min-height:280px;
 }
 .reference-dashboard .reference-lower>.card{
  min-width:0;
