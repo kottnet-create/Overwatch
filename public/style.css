@@ -201,3 +201,79 @@
  .scene-flow .flow-line{max-width:22px;flex:0 1 16px}
  .scene-flow .flow-node{font-size:9px;padding:6px 7px}
 }
+
+/* Reference-led overview: the house scene is the canvas, not a card below the cards */
+.reference-dashboard .overview-heading,.reference-dashboard>.dashboard-topline{display:none!important}
+.reference-dashboard{display:block}
+.reference-dashboard .scene{display:block;position:relative;isolation:isolate;min-height:clamp(570px,67vw,790px);height:min(76vh,790px);border:1px solid #55402c;border-radius:10px;background:#07090a;overflow:hidden;padding:0;box-shadow:0 16px 42px #0008}
+.reference-dashboard .scene>img{position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none;object-fit:cover;object-position:center 55%;padding:0;background:#10150f;z-index:-1}
+.reference-dashboard .scene:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#050708d9 0%,#080a0b55 24%,transparent 48%,#06080720 70%,#050708b8 100%)}
+.reference-dashboard .scene-tag{top:17px;left:20px;right:20px;color:#f0e9dd;font-size:9px}
+.dashboard-overlay-top{position:absolute;z-index:2;top:48px;left:20px;right:20px;display:grid;grid-template-columns:minmax(0,1fr) 235px;gap:12px;align-items:start}
+.dashboard-overlay-top>.energy-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.dashboard-overlay-top .energy-card{padding:12px 13px;background:#111416eF;border:1px solid #55575a;border-radius:8px;box-shadow:0 7px 22px #0009;backdrop-filter:blur(8px)}
+.dashboard-overlay-top .energy-card .label{font-size:9px;color:#e4e0d9;letter-spacing:.7px}
+.dashboard-overlay-top .energy-card .reading{font-size:clamp(19px,2vw,29px);margin:7px 0 4px;letter-spacing:-.7px}
+.dashboard-overlay-top .energy-card p{font-size:9px;line-height:1.35;color:#c5c6c6}
+.dashboard-overlay-top .daylight-card{padding:12px 14px;background:#111416eF;border:1px solid #55575a;border-radius:8px;backdrop-filter:blur(8px)}
+.dashboard-overlay-top .daylight-card .heading{margin-bottom:7px}
+.dashboard-overlay-top .daylight-card .heading h2{font-size:14px;color:#fff}
+.dashboard-overlay-top .weather-placeholder{padding:7px 8px;gap:8px;background:#17191acc;border-color:#514b43}
+.dashboard-overlay-top .weather-placeholder strong{font-size:10px}
+.dashboard-overlay-top .weather-placeholder small{font-size:9px}
+.dashboard-overlay-top .weather-symbol{font-size:19px}
+.dashboard-overlay-top .sun-arc{height:28px;margin-top:3px}
+.dashboard-overlay-top .sun-times>div{font-size:9px}
+.dashboard-overlay-top .daylight-card .note{display:none}
+.reference-dashboard .scene-flow{position:absolute;z-index:3;left:4%;right:4%;bottom:22px;display:flex;align-items:center;justify-content:center;gap:9px;padding:0}
+.reference-dashboard .scene-flow .flow-node{background:#090c0eea;backdrop-filter:blur(7px);border:1px solid #b77b35;border-radius:7px;padding:9px 12px;font-size:11px;white-space:nowrap;box-shadow:0 3px 14px #0009}
+.reference-dashboard .scene-flow .flow-line{height:2px;max-width:62px;flex:1;background:linear-gradient(90deg,#ff7a24,#ffbd43);box-shadow:0 0 8px #ff8c25}
+.reference-dashboard .energy-node-detail{position:absolute;z-index:5;left:50%;bottom:75px;transform:translateX(-50%);width:min(520px,88%);padding:16px 18px;background:#101316f2;border:1px solid #d18435;border-radius:8px;box-shadow:0 12px 35px #000b;backdrop-filter:blur(12px)}
+.reference-dashboard .energy-node-detail h3{margin:5px 0;font-size:17px}
+.reference-dashboard .energy-node-detail p{font-size:12px;margin:6px 0}
+.reference-kpis{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.reference-kpis>.card,.reference-lower>.card{padding:16px 18px;background:linear-gradient(145deg,#15181b,#0d1012);border-color:#353b40}
+.reference-kpis .heading h2,.reference-lower .heading h2{font-size:16px}
+.reference-kpis .balance-placeholder{font-size:10px;line-height:1.5;color:var(--muted)}
+.reference-kpis .balance-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:10px}
+.reference-kpis .balance-rows>div{padding:6px 0;border-bottom:1px solid #30343a;font-size:10px}
+.reference-kpis .balance-rows strong{font-size:11px}
+.reference-kpis .phase-card{margin:0}
+.reference-kpis .phase-grid{gap:7px}
+.reference-kpis .phase-item{padding:9px}
+.reference-kpis .phase-item strong{font-size:20px}
+.reference-kpis .note{font-size:9px;margin-top:7px}
+.reference-lower{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) minmax(230px,.9fr) minmax(220px,.9fr);gap:12px;margin-top:12px}
+.reference-lower .chart{height:145px}
+.reference-lower .price-chart{height:145px}
+.reference-lower .water-summary{margin:0;border-color:#315565}
+.reference-lower .water-placeholder{padding:8px;background:#101a1f;border-color:#315565}
+.reference-lower .water-placeholder strong{font-size:10px}
+.reference-lower .water-placeholder small{font-size:9px}
+.reference-lower .note{font-size:9px;margin-top:8px}
+@media(max-width:1250px){
+ .dashboard-overlay-top{grid-template-columns:minmax(0,1fr) 205px;left:14px;right:14px;gap:8px}
+ .dashboard-overlay-top .energy-card{padding:9px}
+ .dashboard-overlay-top .energy-card p{font-size:8px}
+ .dashboard-overlay-top .daylight-card{padding:10px}
+ .reference-dashboard .scene{height:680px}
+ .reference-lower{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:850px){
+ .reference-dashboard .scene{height:720px;min-height:720px}
+ .dashboard-overlay-top{grid-template-columns:1fr;top:42px}
+ .dashboard-overlay-top>.energy-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dashboard-overlay-top .daylight-card{display:none}
+ .reference-dashboard .scene-flow{flex-wrap:wrap;bottom:15px;gap:7px}
+ .reference-dashboard .scene-flow .flow-line{max-width:20px;flex:0 1 16px}
+ .reference-dashboard .scene-flow .flow-node{font-size:9px;padding:7px}
+ .reference-kpis{grid-template-columns:1fr}
+ .reference-lower{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+ .reference-dashboard .scene{height:650px;min-height:650px}
+ .reference-dashboard .scene>img{object-position:center}
+ .dashboard-overlay-top .energy-card .reading{font-size:20px}
+ .reference-dashboard .scene-flow{left:10px;right:10px}
+ .reference-dashboard .energy-node-detail{bottom:100px}
+}
