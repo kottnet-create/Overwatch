@@ -1,6 +1,6 @@
 'use strict';
 const M=ObservatoryModel,C=window.OBSERVATORY_CONFIG||{},$=id=>document.getElementById(id);
-let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Startar kontroll av myUplink…',nibeRefreshPromise=null,sourceStatuses=[];
+let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,refreshEnergyNodePanel=()=>{},nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Startar kontroll av myUplink…',nibeRefreshPromise=null,sourceStatuses=[];
 const text=(id,value)=>$(id).textContent=value;
 const formatTime=at=>new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const value=(n,unit='W')=>Number.isFinite(n)?(unit==='W'?(n/1000).toFixed(2):unit==='%'?Math.round(n):n.toFixed(1)):'—';
@@ -178,9 +178,10 @@ async function refreshTibber(){
   $('tibber-solar').textContent='Ej tillgänglig';
   if(live){
    const when=new Date(live.timestamp).toLocaleString();
-   detail.textContent=(status.homeName||'Tibber home')+' · Mätning '+when+' · '+(status.stale?'Den senaste mätningen är äldre än 3 minuter.':'Live-data mottagen.')+' Sparat lokalt: '+(status.historyCount||0)+' mätvärden med fem minuters intervall. '+(status.historyError||'Data från övriga enheter är ännu inte ansluten.');
+   detail.textContent=(status.homeName||'Tibber home')+' · Mätning '+when+' · '+(status.stale?'Den senaste mätningen är äldre än 3 minuter.':'Live-data mottagen.')+' '+(status.historyError||'Data från övriga enheter är ännu inte ansluten.');
   }else detail.textContent=(status.message||'Ingen live-mätning har tagits emot ännu.')+' Välj Demo manuellt för att visa syntetiska exempelvärden.';
   render();
+  refreshEnergyNodePanel();
  }catch(error){
   tibberLive=null;
   statusEl.className='tibber-state offline';
@@ -445,7 +446,6 @@ function wireEnergySceneNodes(){
     addMetric('Medelvärde',$('tibber-average')?.textContent||'—');
     addMetric('Toppeffekt',$('tibber-peak')?.textContent||'—');
     for(let i=0;i<3;i++){const phase='l'+(i+1);addMetric('Fas '+(i+1),$('phase-current-'+phase)?.textContent||'—');}
-    addMetric('Sparade mätvärden',String(tibberHistory.length));
     addMetric('Senaste mätning',measuredAt?new Date(measuredAt).toLocaleTimeString():'Saknas');
    }else if(key==='solar') addMetric('Huawei FusionSolar','Inväntar API-åtkomst');
    else if(key==='battery') addMetric('Emaldo Power Store','Inväntar verifierad API-data');
@@ -457,6 +457,7 @@ function wireEnergySceneNodes(){
   flow.querySelectorAll('[data-energy-node]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.energyNode===key)));
  }
  function sync(){const key=pinnedKey||hoveredKey;if(key)show(key);else close();}
+ refreshEnergyNodePanel=()=>{if(pinnedKey||hoveredKey)sync();};
  // Bind directly to each marker so both overlay callouts and flow buttons work.
  flow.querySelectorAll('[data-energy-node]').forEach(button=>{
   button.addEventListener('pointerenter',()=>{
