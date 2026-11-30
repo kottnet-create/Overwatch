@@ -15,6 +15,7 @@ import {assessTibberSource} from './tibber-quality.mjs';
 import {assessNibeSource} from './nibe-quality.mjs';
 import {assessNordPoolSource} from './nordpool-quality.mjs';
 import {assessGroheSource} from './grohe-quality.mjs';
+import {analyzeWaterSystemLoad} from './water-system-estimator.mjs';
 import {getPublicCameras} from './cameras.mjs';
 import {getCameraPtzStatus,getCameraPtzDiagnostics,listCameraPresets,moveCamera,stopCamera,saveCameraPreset,gotoCameraPreset,deleteCameraPreset} from './camera-ptz.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +53,24 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
    }catch(error){
     console.error('Source status aggregation failed:',error);
     return send(503,JSON.stringify({error:'Source status is temporarily unavailable.'}),'application/json');
+   }
+  }
+  if(route==='/api/estimated-loads/water-system'&&req.method==='GET'){
+   const requestedHours=Number(new URL(req.url,'http://localhost').searchParams.get('hours')||24*30);
+   const hours=Number.isFinite(requestedHours)?requestedHours:24*30;
+   try{
+    const tibberHistory=tibberMonitor.getHistory();
+    const groheHistory=groheMonitor.getHistory(Math.max(1,Math.min(24*30,hours)));
+    const analysis=analyzeWaterSystemLoad({
+     tibberSamples:tibberHistory.samples||[],
+     groheSamples:groheHistory.samples||[],
+     hours,
+     now:Date.now()
+    });
+    return send(200,JSON.stringify(analysis),'application/json');
+   }catch(error){
+    console.error('Estimated water-system load analysis failed:',error);
+    return send(503,JSON.stringify({consumer:'Vattenpump + Radonett',mode:'observation',estimateAvailable:false,error:'Estimated-load analysis is temporarily unavailable.'}),'application/json');
    }
   }
   if(route==='/api/grohe/status'&&req.method==='GET')return send(200,JSON.stringify(groheMonitor.getStatus()),'application/json');
