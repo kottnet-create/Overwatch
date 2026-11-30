@@ -328,8 +328,8 @@ function renderSceneCallouts(){
   const flow=groheSummary?.currentFlowrate;
   const today=groheSummary?.waterTodayLiters;
   const parts=[];
-  if(Number.isFinite(Number(flow)))parts.push(new Intl.NumberFormat('sv-SE',{maximumFractionDigits:1}).format(Number(flow))+' L/min');
-  if(Number.isFinite(Number(today)))parts.push(new Intl.NumberFormat('sv-SE',{maximumFractionDigits:1}).format(Number(today))+' L idag');
+  if(flow!==null&&flow!==undefined&&Number.isFinite(Number(flow)))parts.push(new Intl.NumberFormat('sv-SE',{maximumFractionDigits:1}).format(Number(flow))+' L/min');
+  if(today!==null&&today!==undefined&&Number.isFinite(Number(today)))parts.push(new Intl.NumberFormat('sv-SE',{maximumFractionDigits:1}).format(Number(today))+' L idag');
   label('water','GROHE · '+(parts.join(' · ')||'ansluten'));
  }else label('water','GROHE · väntar på anslutning');
 }
