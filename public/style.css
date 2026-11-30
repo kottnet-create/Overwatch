@@ -479,3 +479,11 @@
  .reference-dashboard .reference-lower .price-summary{display:flex!important;flex-direction:column!important}
  .reference-dashboard .reference-lower .price-chart{height:320px!important;min-height:320px!important}
 }
+
+
+/* Structured, verified readings inside the house-scene detail panel */
+.reference-dashboard .energy-node-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
+.reference-dashboard .energy-node-metric{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border:1px solid rgba(145,155,163,.28);border-radius:5px;background:rgba(5,8,10,.34)}
+.reference-dashboard .energy-node-metric span{font-size:9px;color:#b9c1c7}
+.reference-dashboard .energy-node-metric strong{font-size:12px;color:#f5f4ef;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:600px){.reference-dashboard .energy-node-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
