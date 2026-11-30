@@ -428,7 +428,25 @@ function wireEnergySceneNodes(){
    const measuredText=measuredAt?' Senaste mätning: '+new Date(measuredAt).toLocaleTimeString()+'.':'';
    copy='Tibber Pulse · '+status+'. Rapporterad näteffekt: '+power+'. Medelvärde: '+average+'. Toppeffekt: '+peak+'. Fasströmmar: '+phases+'.'+measuredText+' Värdet beskriver nätanslutningen och ska inte tolkas som hela husets förbrukning.';
   }
-  $('energy-node-copy').textContent=copy;panel.hidden=false;
+  $('energy-node-copy').textContent=copy;
+  const metrics=$('energy-node-metrics');
+  if(metrics){
+   metrics.replaceChildren();
+   const addMetric=(label,val)=>{const row=document.createElement('div');row.className='energy-node-metric';const name=document.createElement('span');name.textContent=label;const reading=document.createElement('strong');reading.textContent=val;row.append(name,reading);metrics.append(row);};
+   if(key==='grid'){
+    addMetric('Aktuell näteffekt',$('tibber-power')?.textContent||'—');
+    addMetric('Medelvärde',$('tibber-average')?.textContent||'—');
+    addMetric('Toppeffekt',$('tibber-peak')?.textContent||'—');
+    for(let i=0;i<3;i++){const phase='l'+(i+1);addMetric('Fas '+(i+1),$('phase-current-'+phase)?.textContent||'—');}
+    addMetric('Sparade mätvärden',String(tibberHistory.length));
+    addMetric('Senaste mätning',measuredAt?new Date(measuredAt).toLocaleTimeString():'Saknas');
+   }else if(key==='solar') addMetric('Huawei FusionSolar','Inväntar API-åtkomst');
+   else if(key==='battery') addMetric('Emaldo Power Store','Inväntar verifierad API-data');
+   else if(key==='home') addMetric('Total förbrukning','Ej beräknad – underlag saknas');
+   else if(key==='charger') addMetric('Zaptec Go','Inväntar kontokoppling och API-data');
+   else if(key==='water') addMetric('GROHE Sense Guard','Vattenvärden visas separat');
+  }
+  panel.hidden=false;
   flow.querySelectorAll('[data-energy-node]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.energyNode===key)));
  }
  function sync(){const key=pinnedKey||hoveredKey;if(key)show(key);else close();}
