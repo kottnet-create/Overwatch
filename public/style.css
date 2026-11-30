@@ -277,3 +277,13 @@
  .reference-dashboard .scene-flow{left:10px;right:10px}
  .reference-dashboard .energy-node-detail{bottom:100px}
 }
+
+/* First transparency pass: approximately 50% panel fill, text remains fully opaque */
+.dashboard-overlay-top .energy-card{background:rgba(17,20,22,.50)}
+.dashboard-overlay-top .daylight-card{background:rgba(17,20,22,.50)}
+.dashboard-overlay-top .weather-placeholder{background:rgba(23,25,28,.50)}
+.reference-dashboard .scene-flow .flow-node{background:rgba(9,12,14,.50)}
+.reference-dashboard .energy-node-detail{background:rgba(16,19,22,.50)}
+.reference-kpis>.card,.reference-lower>.card{background:rgba(17,20,23,.50)}
+.reference-kpis .balance-rows>div{background:rgba(9,12,14,.18)}
+.reference-lower .water-placeholder{background:rgba(16,26,31,.50)}
