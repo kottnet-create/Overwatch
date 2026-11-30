@@ -287,3 +287,19 @@
 .reference-kpis>.card,.reference-lower>.card{background:rgba(17,20,23,.50)}
 .reference-kpis .balance-rows>div{background:rgba(9,12,14,.18)}
 .reference-lower .water-placeholder{background:rgba(16,26,31,.50)}
+
+/* Corrected glass treatment: translucent surfaces and less darkening over the scene */
+.reference-dashboard .scene:after{background:linear-gradient(180deg,rgba(5,7,8,.28) 0%,rgba(8,10,11,.12) 24%,transparent 48%,rgba(6,8,7,.08) 70%,rgba(5,7,8,.42) 100%)!important}
+.reference-dashboard .dashboard-overlay-top .energy-card,
+.reference-dashboard .dashboard-overlay-top .daylight-card,
+.reference-dashboard .energy-node-detail,
+.reference-dashboard .scene-flow .flow-node,
+.reference-dashboard .weather-placeholder,
+.reference-dashboard .water-placeholder,
+.reference-dashboard .reference-kpis>.card,
+.reference-dashboard .reference-lower>.card{background:rgba(8,11,13,.50)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.reference-dashboard .reference-kpis>.card,
+.reference-dashboard .reference-lower>.card{background:rgba(8,11,13,.50)!important}
+.reference-dashboard .dashboard-overlay-top .energy-card p,
+.reference-dashboard .dashboard-overlay-top .daylight-card small,
+.reference-dashboard .reference-kpis .balance-placeholder{color:#e1e4e6}
