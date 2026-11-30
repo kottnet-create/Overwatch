@@ -88,3 +88,54 @@
 .flow-line{height:2px;min-width:8px;flex:1;max-width:56px;background:linear-gradient(90deg,#ff9b35,#ffd35c);box-shadow:0 0 8px #ff8a2c}
 .scene-caption{position:relative;z-index:2;background:#101411;border-top:1px solid #55402a}
 @media(max-width:700px){.scene img{aspect-ratio:4/3;object-position:center}.scene-flow{left:2%;right:2%;bottom:102px;gap:3px}.flow-node{padding:5px 6px;font-size:8px}.flow-line{min-width:4px}.scene-tag{top:12px;inset-inline:12px;font-size:8px}.scene:after{inset:0 0 72px}}
+
+
+/* Energy Overview – house scene as the primary, near-full-width canvas */
+.overview-grid.dashboard-grid{
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+}
+.scene{
+  width:100%;
+  min-height:0;
+}
+.scene img{
+  width:100%;
+  height:auto;
+  aspect-ratio:16/9;
+  max-height: min(68vw, 820px);
+  object-fit:cover;
+  object-position:center;
+}
+.scene-flow{
+  bottom:clamp(104px,10vw,138px);
+  left:6%;
+  right:6%;
+  gap:clamp(8px,1.5vw,22px);
+}
+.flow-node{
+  padding:9px 14px;
+  font-size:clamp(10px,.9vw,14px);
+  backdrop-filter:blur(8px);
+}
+.flow-line{max-width:110px;min-width:16px}
+.scene-caption{padding:18px 26px}
+.energy-overview{
+  grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);
+  align-items:stretch;
+}
+.energy-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.energy-card{min-height:132px}
+.overview-lower{margin-top:20px}
+@media(max-width:1050px){
+  .energy-overview{grid-template-columns:1fr}
+  .energy-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  .scene img{aspect-ratio:4/3;max-height:none}
+  .scene-flow{bottom:100px;left:2%;right:2%;gap:3px}
+  .flow-node{padding:5px 6px;font-size:8px}
+  .flow-line{min-width:4px;max-width:22px}
+  .scene-caption{padding:14px 16px}
+  .energy-overview{grid-template-columns:1fr}
+}
