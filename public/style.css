@@ -334,3 +334,52 @@
 @media(max-width:850px){
  .reference-dashboard .scene-callouts{display:none}
 }
+
+/* Compact reference-style instrument row below the house */
+.reference-dashboard .reference-lower{
+ display:grid;
+ grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) minmax(210px,.82fr) minmax(210px,.82fr);
+ gap:10px;
+ margin-top:10px;
+ align-items:stretch;
+}
+.reference-dashboard .reference-lower>.card{
+ min-width:0;
+ min-height:0;
+ padding:13px 14px;
+ background:rgba(8,11,13,.72)!important;
+ border:1px solid rgba(151,157,162,.42);
+ border-radius:8px;
+ backdrop-filter:blur(3px);
+}
+.reference-dashboard .reference-lower .heading{gap:8px;margin-bottom:8px}
+.reference-dashboard .reference-lower .heading h2{font-size:14px;line-height:1.25}
+.reference-dashboard .reference-lower .eyebrow{font-size:8px;letter-spacing:1.2px}
+.reference-dashboard .reference-lower .tibber-state{font-size:8px;padding:4px 6px}
+.reference-dashboard .reference-lower .price-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:6px 0}
+.reference-dashboard .reference-lower .price-summary>div{min-width:0}
+.reference-dashboard .reference-lower .price-summary span{font-size:9px;color:#c5cbd0}
+.reference-dashboard .reference-lower .price-summary strong{display:block;font-size:clamp(15px,1.4vw,21px);line-height:1.3;white-space:nowrap}
+.reference-dashboard .reference-lower .chart{height:112px;min-height:112px;margin:5px 0}
+.reference-dashboard .reference-lower .chart svg{display:block;width:100%;height:100%;overflow:visible}
+.reference-dashboard .reference-lower .price-chart{height:112px;min-height:112px}
+.reference-dashboard .reference-lower .price-chart svg{width:100%;height:100%}
+.reference-dashboard .reference-lower .legend,
+.reference-dashboard .reference-lower .price-legend{font-size:9px;margin:3px 0}
+.reference-dashboard .reference-lower .note{font-size:9px;line-height:1.4;margin-top:5px;color:#c2c8ce}
+.reference-dashboard .reference-lower .source-row{font-size:9px;padding:6px 0}
+.reference-dashboard .reference-lower .source-row .tibber-state{font-size:8px}
+.reference-dashboard .reference-lower .water-placeholder{padding:9px;background:rgba(8,20,25,.6)!important}
+.reference-dashboard .reference-lower .water-placeholder strong{font-size:10px;line-height:1.35}
+.reference-dashboard .reference-lower .water-placeholder small{font-size:9px}
+.reference-dashboard .reference-lower .water-symbol{font-size:22px;min-width:24px}
+.reference-dashboard .reference-lower .price-alert{font-size:9px;padding:6px 8px;margin:4px 0}
+@media(max-width:1250px){
+ .reference-dashboard .reference-lower{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+ .reference-dashboard .reference-lower{grid-template-columns:1fr;gap:8px}
+ .reference-dashboard .reference-lower>.card{padding:12px}
+ .reference-dashboard .reference-lower .chart,
+ .reference-dashboard .reference-lower .price-chart{height:130px;min-height:130px}
+}
