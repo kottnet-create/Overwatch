@@ -303,3 +303,23 @@
 .reference-dashboard .dashboard-overlay-top .energy-card p,
 .reference-dashboard .dashboard-overlay-top .daylight-card small,
 .reference-dashboard .reference-kpis .balance-placeholder{color:#e1e4e6}
+
+/* House scene status pins: compact labels sit beside the real equipment */
+.reference-dashboard .scene-callouts{position:absolute;inset:0;z-index:3;pointer-events:none}
+.reference-dashboard .scene-callout{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:118px;max-width:170px;padding:8px 10px;border:1px solid rgba(255,151,55,.8);border-radius:7px;background:rgba(7,10,12,.72);color:#f5f3ed;text-align:left;box-shadow:0 4px 16px #0008;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);pointer-events:auto;cursor:pointer}
+.reference-dashboard .scene-callout b{font:600 9px ui-monospace,monospace;letter-spacing:.55px;color:#ffb15c}
+.reference-dashboard .scene-callout span{font-size:9px;line-height:1.3;color:#f1f1ef}
+.reference-dashboard .scene-callout:hover,.reference-dashboard .scene-callout:focus-visible{outline:2px solid #ffc06a;outline-offset:2px;background:rgba(7,10,12,.88)}
+.reference-dashboard .solar-callout{left:13%;top:52%}
+.reference-dashboard .home-callout{left:49%;top:57%;border-color:rgba(255,132,48,.85)}
+.reference-dashboard .battery-callout{left:70%;top:72%;border-color:rgba(115,220,75,.85)}
+.reference-dashboard .battery-callout b{color:#a5ef80}
+.reference-dashboard .grid-callout{left:87%;top:59%;border-color:rgba(196,211,224,.8)}
+.reference-dashboard .grid-callout b{color:#d7e5f2}
+.reference-dashboard .charger-callout{left:13%;top:78%;border-color:rgba(255,210,65,.85)}
+.reference-dashboard .charger-callout b{color:#ffe27c}
+/* Do not draw energy-flow connectors until direction and magnitude are verified */
+.reference-dashboard .scene-flow .flow-line{visibility:hidden}
+@media(max-width:850px){
+ .reference-dashboard .scene-callouts{display:none}
+}
