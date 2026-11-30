@@ -50,7 +50,7 @@ test('GET /api/status aggregates provider states without exposing credentials', 
     assert.equal(response.status, 200);
     assert.equal(body.sources.length, 5);
     assert.deepEqual(body.sources.map(source => source.provider), [
-      'Tibber', 'myUplink / NIBE', 'Nord Pool (Spotpris.nu)', 'GROHE', 'Tapo',
+      'Tibber', 'myUplink / NIBE', 'Nord Pool (Spotpris.nu)', 'GROHE Sense / Guard', 'Tapo',
     ]);
     assert.equal(body.sources[0].usable, true);
     assert.equal(body.sources[1].connection, 'unknown');
