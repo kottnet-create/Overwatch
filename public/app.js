@@ -408,7 +408,7 @@ function wireEnergySceneNodes(){
   solar:{kicker:'SOLCELLER / HUAWEI',title:'Solproduktion',copy:'Huawei FusionSolar är ännu inte anslutet till Overwatch. Produktion visas först när API-åtkomst och mätvärden har verifierats.'},
   home:{kicker:'HUS / ENERGIBALANS',title:'Husets förbrukning',copy:'Total husförbrukning är ännu inte tillgänglig. Den beräknas inte förrän solproduktion, nätflöde och batteriets effekt finns som färska och tidsmässigt samordnade mätvärden.'},
   battery:{kicker:'BATTERI / EMALDO',title:'Batterilager',copy:'Emaldo Power Store är identifierat, men API-åtkomst är ännu inte bekräftad. Laddnivå och effekt visas när verifierade mätvärden finns.'},
-  grid:{kicker:'ELNÄT / TIBBER PULSE',title:'Nätanslutning',copy:'Tibber Pulse-status och fasvärden visas här när de finns tillgängliga.'},
+  grid:{kicker:'TIBBER PULSE / GARAGE',title:'Elmätare och nätanslutning',copy:'Tibber Pulse-mätaren är fysiskt placerad i garaget. Här visas nätets import/export och fasvärden när de finns tillgängliga. Tibbers effekt är inte samma sak som hela husets förbrukning.'},
   charger:{kicker:'LADDBOX / ZAPTEC GO',title:'Elbilsladdning',copy:'Vilande · Zaptec Go är identifierad, men kontokoppling och API-data är inte färdig. Effekt, laddstatus och historik visas när anslutningen är verifierad.'},
   water:{kicker:'VATTEN / GROHE SENSE GUARD',title:'Vattenövervakning',copy:'Vilande i denna översikt · vattenflöde, dygnsförbrukning, tryck, temperatur och läckagestatus visas när GROHE-data kopplas in. Vattenvärden hålls separata från energibalansen.'}
  };
