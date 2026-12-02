@@ -444,11 +444,38 @@ function renderTapoHistoryChart(host,samples,deviceId,mode){
  if(mode==='power'){
   const cutoff=now-24*3600000;
   points=selected.filter(s=>s.parameterId==='current_power'&&Number.isFinite(Number(s.value))&&Date.parse(s.sourceAt)>=cutoff).sort((a,b)=>Date.parse(a.sourceAt)-Date.parse(b.sourceAt));
-  if(points.length<2){const empty=document.createElement('p');empty.className='note';empty.textContent='Inte tillräckligt med effektmätningar för en dygnsgraf ännu.';host.append(empty);return;}
+  if(!points.length){
+   const empty=document.createElement('p');
+   empty.className='note';
+   empty.textContent='Inte tillräckligt med effektmätningar för en dygnsgraf ännu.';
+   host.append(empty);
+   return;
+  }
   const values=points.map(p=>Number(p.value)),max=Math.max(10,...values)*1.12,first=Date.parse(points[0].sourceAt),last=Date.parse(points.at(-1).sourceAt);
   for(let i=0;i<3;i++){const y=20+i*65;element('line',{x1:42,x2:748,y1:y,y2:y,stroke:'#30343a'});element('text',{x:2,y:y+4},(max*(1-i/2)/1000).toFixed(2)+' kW');}
-  const coords=points.map(p=>[42+(Date.parse(p.sourceAt)-first)/Math.max(1,last-first)*706,20+(max-Number(p.value))/max*130]);
-  element('polyline',{points:coords.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ff7a24','stroke-width':2.5,'stroke-linejoin':'round'});
+  const xFor=p=>42+(Date.parse(p.sourceAt)-first)/Math.max(1,last-first)*706;
+  const yFor=p=>20+(max-Number(p.value))/max*130;
+  const segments=[];
+  let segment=[];
+  for(const point of points){
+   if(segment.length&&Date.parse(point.sourceAt)-Date.parse(segment.at(-1).sourceAt)>3*60*1000){
+    segments.push(segment);
+    segment=[];
+   }
+   segment.push(point);
+  }
+  if(segment.length)segments.push(segment);
+  for(const part of segments){
+   if(part.length===1){
+    const marker=element('circle',{cx:xFor(part[0]),cy:yFor(part[0]),r:3.5,fill:'#ff7a24'});
+    const title=document.createElementNS(svgNS,'title');
+    title.textContent=formatTime(part[0].sourceAt)+': '+tapoNumber(part[0].value)+' W';
+    marker.append(title);
+   }else{
+    const coords=part.map(p=>[xFor(p),yFor(p)]);
+    element('polyline',{points:coords.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ff7a24','stroke-width':2.5,'stroke-linejoin':'round'});
+   }
+  }
   element('text',{x:42,y:178},formatTime(points[0].sourceAt));element('text',{x:748,y:178,'text-anchor':'end'},formatTime(points.at(-1).sourceAt));
   svg.setAttribute('aria-label','Effekt senaste 24 timmarna i watt');
  }else{
