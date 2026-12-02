@@ -49,14 +49,14 @@ test('Tapo reports partial device failures without blocking the other plug',asyn
   const monitor=createTapoMonitor({
     root:f.root,dbPath:f.dbPath,now:()=>f.now,username:'test@example.com',password:'not-a-real-password',
     deviceFactory:async ip=>{
-      if(ip==='192.168.20.120')throw new Error('Connection refused');
+      if(ip==='192.168.20.31')throw new Error('Connection refused');
       return {getDeviceInfo:async()=>({device_on:0}),getEnergyUsage:async()=>({current_power:0,today_energy:0,month_energy:0})};
     },
   });
   t.after(()=>{monitor.close();fs.rmSync(f.root,{recursive:true,force:true});});
   const result=await monitor.refresh();
   assert.equal(result.connectedCount,1);
-  // Device order is basement dehumidifier (.31), then computer (.120).
+  // Preserve this branch's device order: dehumidifier (.120), then computer (.31).
   assert.equal(monitor.getDevices()[0].connected,true);
   assert.equal(monitor.getDevices()[1].connected,false);
   assert.equal(monitor.getHistory(24).count,3);
