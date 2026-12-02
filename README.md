@@ -156,11 +156,13 @@ Overwatch includes a configuration-driven camera overview and a dedicated Camera
 
 The garage Tapo C520WS can be bridged from RTSP to browser WebRTC with [go2rtc](https://github.com/AlexxIT/go2rtc). The app displays the local player URL only; RTSP credentials stay in local go2rtc configuration/environment. The bridge is disabled until `OVERWATCH_GO2RTC_ENABLED=true`.
 
-1. Download the Windows go2rtc release from the official [go2rtc releases](https://github.com/AlexxIT/go2rtc/releases).
-2. Place `go2rtc.exe` in a private local folder, not in the Git repository.
-3. Create a local `go2rtc.yaml` from `go2rtc.example.yaml`. Set `TAPO_RTSP_USER` and `TAPO_RTSP_PASSWORD` in the environment used to start go2rtc. Keep the real config private.
-4. Start go2rtc, then set `OVERWATCH_GO2RTC_ENABLED=true` in Overwatch's local `.env` and restart Overwatch.
+1. Place the Windows `go2rtc.exe` at `extras/go2rtc/go2rtc.exe`.
+2. Create the private `extras/go2rtc/go2rtc.yaml` from `go2rtc.example.yaml`. Set `TAPO_RTSP_USER` and `TAPO_RTSP_PASSWORD` in the environment used by Overwatch. Keep the real config private.
+3. Set `OVERWATCH_GO2RTC_ENABLED=true` in Overwatch's local `.env` and restart Overwatch. The server now starts go2rtc automatically and stops it during a normal Overwatch shutdown.
+4. The default executable and config paths can be overridden with `OVERWATCH_GO2RTC_PATH` and `OVERWATCH_GO2RTC_CONFIG`.
 5. Check go2rtc at `http://127.0.0.1:1984` and test stream `overwatch_garage`.
+
+If the executable or private config is missing, Overwatch logs a warning and continues starting normally. The entire local `extras/` folder is excluded from Git so binaries, Python environments and local camera files are not uploaded accidentally.
 
 The existing UniFi rule allows RTSP TCP 554 from the PC to the camera. WebRTC also needs the browser to reach go2rtc on the same PC (default HTTP TCP 1984 and media TCP/UDP 8555). These are local PC ports, not additional camera VLAN openings. If playback fails, inspect go2rtc WebRTC candidates and Windows Firewall; do not broaden the IoT rule. The iframe uses go2rtc's documented `stream.html?src=...&mode=webrtc` viewer. End-to-end playback has been confirmed working by the user in Overwatch.
 
