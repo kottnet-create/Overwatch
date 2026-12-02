@@ -47,8 +47,8 @@ test('Tapo P115 polling stores normalized power and energy in the shared SQLite 
     const samples=history.samples.filter(row=>row.deviceId===deviceId);
     assert.deepEqual(samples.map(row=>[row.parameterId,row.value,row.unit]),[
       ['current_power',123.456,'W'],
-      ['today_energy',2.45,'kWh'],
       ['month_energy',12.345,'kWh'],
+      ['today_energy',2.45,'kWh'],
     ]);
     assert.ok(samples.every(row=>row.sourceAt==='2026-11-28T12:00:00.000Z'));
     assert.ok(samples.every(row=>row.receivedAt==='2026-11-28T12:00:00.000Z'));
