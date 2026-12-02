@@ -3,7 +3,7 @@ const M=ObservatoryModel,C=window.OBSERVATORY_CONFIG||{},$=id=>document.getEleme
 let data=M.demo(),mode='connecting',view='overview',eventLogRows=[],eventLogLoading=false,eventLogError='',tibberLive=null,tibberHistory=[],tibberPrices=null,refreshEnergyNodePanel=()=>{},groheStatus=null,groheDevices=[],groheHistory=[],groheSummary=null,groheRefreshPromise=null,groheLastRefreshAt=0,tapoStatus=null,tapoDevices=[],tapoHistory=[],tapoSummary=null,tapoRefreshPromise=null,tapoLastRefreshAt=0,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Startar kontroll av myUplink…',nibeRefreshPromise=null,sourceStatuses=[];
 const text=(id,value)=>$(id).textContent=value;
 const formatTime=at=>new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-const groheDisplayName=name=>String(name||'').replace(/^Mina\\s+/i,'');
+const groheDisplayName=name=>String(name||'').replace(/^Mina\s+/i,'');
 const value=(n,unit='W')=>Number.isFinite(n)?(unit==='W'?(n/1000).toFixed(2):unit==='%'?Math.round(n):n.toFixed(1)):'—';
 const unitLabel=unit=>unit==='W'?'kW':unit;
 const powerDisplay=n=>Number.isFinite(n)?(Math.abs(n)<1000?Math.round(n)+' W':(n/1000).toFixed(2)+' kW'):'—';
