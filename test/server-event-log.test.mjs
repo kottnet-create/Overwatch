@@ -24,8 +24,9 @@ test('server shares one external event log between GROHE and Tapo',async t=>{
   });
   const tapoMonitor=createTapoMonitor({
     root,
-    username:'',
-    password:'',
+    username:'test-user',
+    password:'test-password',
+    deviceFactory:async()=>{throw new Error('Mock Tapo device unavailable.');},
     eventLog,
   });
 
