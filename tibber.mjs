@@ -291,6 +291,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
       }
     });
     socket.on('unexpected-response', (_request, response) => {
+      if (stopped) return;
       if (response.statusCode === 401 || response.statusCode === 403) {
         update({ status: 'auth_error', message: 'Tibber rejected the token. Check or replace TIBBER_TOKEN in .env.' });
         stopped = true;
