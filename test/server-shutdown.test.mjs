@@ -34,11 +34,11 @@ test('server shutdown is idempotent, waits for active collection and leaves inje
   const first=server.shutdown();
   const second=server.shutdown();
   assert.equal(first,second,'repeated shutdown calls share one Promise');
+  first.then(()=>{finished=true;});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(finished,false);
+  assert.equal(finished,false,'shutdown waits for the pending NIBE collection');
   release();
   await first;
-  finished=true;
   assert.equal(finished,true);
   assert.ok(deps.calls.includes('Tibber'));
   assert.ok(deps.calls.includes('GROHE'));
