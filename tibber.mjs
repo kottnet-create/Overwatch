@@ -326,8 +326,9 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
       if (!stopped && socket === ws) update({ status: 'error', message: error.message });
     });
     ws.on('close', code => {
-      if (socket === ws) socket = null;
-      if (stopped || socket !== null) return;
+      const wasCurrentSocket = socket === ws;
+      if (wasCurrentSocket) socket = null;
+      if (stopped || !wasCurrentSocket) return;
       if (code === 4401 || code === 4403) {
         stopped = true;
         update({ status: 'auth_error', message: 'Tibber rejected the token. Check or replace TIBBER_TOKEN in .env.' });
