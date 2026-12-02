@@ -106,4 +106,5 @@ test('Plejd does not start if the server is already shutting down when it begins
     server.listen(0,'127.0.0.1',resolve);
   });
   assert.equal(deps.calls.includes('Plejd start'),false);
+  await new Promise(resolve=>server.close(resolve));
 });
