@@ -197,7 +197,6 @@ To reduce information loss across conversations, use a checkpoint after approxim
 3. Update this status file and the relevant technical documentation on the active development branch when GitHub access is available.
 4. Give the user a short continuation note/prompt that can be pasted into the next chat.
 5. Also prepare a checkpoint sooner after a major milestone or when a chat is becoming long; do not wait for the 10-chat mark if that risks losing information.
-
 Limitation: ChatGPT cannot reliably count all separate chats in the background, monitor chat creation, or trigger a summary automatically at exactly chat number 10. Treat this as a collaboration procedure, not an automatic scheduled trigger. If the count is uncertain, make a checkpoint when the user asks or when a substantial milestone is reached.
 
 
@@ -397,7 +396,6 @@ Added tests for a deliberate 15-minute collection gap and for the endpoint respo
 
 
 ## NIBE history coverage and automatic retention — 2026-11-26
-
 Added to the per-point history quality endpoint:
 - `expectedSamples`: expected five-minute samples for the requested window (`ceil(hours * 12)`).
 - `coveragePercent`: sample count divided by expected samples, capped at 100 and rounded to two decimals.
@@ -579,3 +577,22 @@ No VPN or firewall changes should be made without the user's explicit approval. 
 
 
 Detailed current milestone record: [VPN migration — UniFi WireGuard status and next steps](handoffs/2026-12-02-go2rtc-verification.md#vpn-migration-nordlynxmeshnet-to-unifi-wireguard).
+
+## Tapo power-chart gap handling — 2026-12-02
+
+Implemented on `feature/dashboard-energy-overview` in commit `f717ddf1af534627e0605e0a3d292a8a1818f431`.
+
+- `public/app.js`: Tapo 24-hour power chart now splits the plotted line when successive samples are more than three minutes apart (polling is approximately once per minute).
+- Isolated samples are shown as orange circles.
+- No missing readings are estimated, interpolated or backfilled.
+- Existing no-data message and daily-energy chart remain unchanged.
+
+Local verification reported by the user:
+- `node --check .\\public\\app.js`: passed with no syntax error.
+- `npm.cmd test`: 99 tests, 99 passed, 0 failed, 0 cancelled.
+- Browser screenshot confirms both Tapo device cards and their power/daily-energy charts render.
+
+Verification limitation: the screenshot did not contain a clear measurement gap, so the visual line-break behavior has not yet been observed against a real gap. The user clarified that the Overwatch server runs on the same computer; shutting down that computer stops collection for both Tapo devices, while the dehumidifier plug itself remains powered. Check the charts after a future server stop/start cycle. Do not infer missing data or mark the real-gap visual check complete before observing it.
+
+Detailed handoff: [Tapo history chart gap handling — 2026-12-02](handoffs/2026-12-02-tapo-chart-gap-handling.md).
+
