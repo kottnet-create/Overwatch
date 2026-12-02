@@ -70,6 +70,9 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
   let socket = null;
   let stopped = false;
   let retryTimer = null;
+  let connectPromise = null;
+  let priceRefreshPromise = null;
+  let closePromise = null;
   let retryAttempt = 0;
   const historyStore = createTibberHistory({dbPath, legacyHistoryFile: historyFile, now});
   let history = historyStore.getHistory();
@@ -77,6 +80,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
   let prices = loadPrices();
   let priceFetchedAt = prices.fetchedAt ? Date.parse(prices.fetchedAt) : 0;
   let priceTimer = null;
+  const listeners = new Set();
   let state = {
     configured: Boolean(token),
     status: token ? 'starting' : 'not_configured',
@@ -87,6 +91,18 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
   };
 
   const update = patch => { state = { ...state, ...patch }; };
+
+  function getStatus() {
+    const stale = state.receivedAt ? Date.now() - Date.parse(state.receivedAt) > 180000 : true;
+    return {
+      ...state,
+      latest: state.latest,
+      historyCount: history.length,
+      historyError: state.historyError || null,
+      stale,
+    };
+  }
+
 
   function loadPrices() {
     try {
@@ -105,7 +121,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
     fs.renameSync(temporary, file);
   }
 
-  async function refreshPrices() {
+  async function refreshPricesNow() {
     if (stopped || !token || !selectedHomeId) return;
     const now = Date.now();
     // Prices normally change once per day. Retry sooner only if tomorrow's
@@ -128,6 +144,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
           }
         }
       }`);
+      if (stopped) return;
       const selectedHome = (data.viewer.homes || []).find(home => home.id === selectedHomeId);
       const info = selectedHome?.currentSubscription?.priceInfo;
       if (!info) throw new Error('No price information was returned for the selected Tibber home. Check that the home has an active electricity subscription.');
@@ -152,13 +169,22 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
       priceFetchedAt = Date.now();
       savePrices();
     } catch (error) {
+      if (stopped) return;
       prices = { ...prices, error: error.message };
       // Do not mark a failed attempt as successful; retry in one hour.
       priceFetchedAt = 0;
     }
   }
 
+  function refreshPrices() {
+    if (stopped) return Promise.resolve();
+    if (priceRefreshPromise) return priceRefreshPromise;
+    priceRefreshPromise = refreshPricesNow().finally(() => { priceRefreshPromise = null; });
+    return priceRefreshPromise;
+  }
+
   function storeSample(sample) {
+    if (stopped) return;
     try {
       const result = historyStore.recordSample(sample, {systemId: selectedHomeId || homeId || ''});
       history = historyStore.getHistory();
@@ -186,7 +212,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
     return body.data;
   }
 
-  async function connect() {
+  async function connectNow() {
     if (stopped || !token) return;
     update({ status: 'connecting', message: 'Connecting to Tibber.' });
     try {
@@ -200,6 +226,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
           }
         }
       }`);
+      if (stopped) return;
       const homes = data.viewer.homes || [];
       const eligible = homes.filter(home => home.features?.realTimeConsumptionEnabled);
       const selected = homeId
@@ -227,24 +254,35 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
     }
   }
 
+  function connect() {
+    if (stopped) return Promise.resolve();
+    if (connectPromise) return connectPromise;
+    connectPromise = connectNow().finally(() => { connectPromise = null; });
+    return connectPromise;
+  }
+
   function openSocket(url, home) {
-    socket = new WebSocket(url, 'graphql-transport-ws', {
+    const ws = new WebSocket(url, 'graphql-transport-ws', {
       headers: { 'User-Agent': USER_AGENT },
       handshakeTimeout: 15000,
       perMessageDeflate: false,
     });
+    socket = ws;
     let acknowledged = false;
-    socket.on('open', () => {
-      socket.send(JSON.stringify({ type: 'connection_init', payload: { token } }));
+
+    ws.on('open', () => {
+      if (stopped || socket !== ws) { ws.close(); return; }
+      ws.send(JSON.stringify({ type: 'connection_init', payload: { token } }));
     });
-    socket.on('message', raw => {
+    ws.on('message', raw => {
+      if (stopped || socket !== ws) return;
       let message;
       try { message = JSON.parse(raw.toString()); } catch { return; }
       if (message.type === 'connection_ack') {
         acknowledged = true;
         retryAttempt = 0;
         update({ status: 'connected', message: 'Connected to Tibber live measurements.', homeName: home.appNickname || 'Home' });
-        socket.send(JSON.stringify({
+        ws.send(JSON.stringify({
           id: 'overwatch-live',
           type: 'subscribe',
           payload: { query: LIVE_QUERY, variables: { homeId: home.id } },
@@ -254,36 +292,43 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
         const normalized = normalizeTibberLiveMeasurement(live);
         if (normalized) {
           storeSample(normalized);
+          const receivedAt = new Date().toISOString();
           update({
             status: 'connected',
             message: 'Receiving live measurements from Tibber.',
             homeName: home.appNickname || 'Home',
             latest: normalized,
-            receivedAt: new Date().toISOString(),
+            receivedAt,
           });
+          const snapshot = getStatus();
+          for (const listener of listeners) {
+            try { listener(snapshot); } catch { /* A disconnected client must not affect Tibber ingestion. */ }
+          }
         }
       } else if (message.type === 'ping') {
-        socket.send(JSON.stringify({ type: 'pong', ...(message.payload ? { payload: message.payload } : {}) }));
+        ws.send(JSON.stringify({ type: 'pong', ...(message.payload ? { payload: message.payload } : {}) }));
       } else if (message.type === 'error' || message.type === 'connection_error') {
         const detail = Array.isArray(message.payload) ? message.payload.map(x => x.message).join('; ') : 'Tibber WebSocket reported an error.';
         update({ status: 'error', message: detail });
-        socket.close();
+        ws.close();
       } else if (message.type === 'complete') {
         update({ status: 'disconnected', message: 'Tibber ended the live subscription.' });
       }
     });
-    socket.on('unexpected-response', (_request, response) => {
+    ws.on('unexpected-response', (_request, response) => {
+      if (stopped || socket !== ws) return;
       if (response.statusCode === 401 || response.statusCode === 403) {
         update({ status: 'auth_error', message: 'Tibber rejected the token. Check or replace TIBBER_TOKEN in .env.' });
         stopped = true;
       }
     });
-    socket.on('error', error => {
-      if (!stopped) update({ status: 'error', message: error.message });
+    ws.on('error', error => {
+      if (!stopped && socket === ws) update({ status: 'error', message: error.message });
     });
-    socket.on('close', (code, reason) => {
-      socket = null;
-      if (stopped) return;
+    ws.on('close', code => {
+      const wasCurrentSocket = socket === ws;
+      if (wasCurrentSocket) socket = null;
+      if (stopped || !wasCurrentSocket) return;
       if (code === 4401 || code === 4403) {
         stopped = true;
         update({ status: 'auth_error', message: 'Tibber rejected the token. Check or replace TIBBER_TOKEN in .env.' });
@@ -311,31 +356,42 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
   if (token) connect();
 
   return {
-    getStatus() {
-      const stale = state.receivedAt ? Date.now() - Date.parse(state.receivedAt) > 180000 : true;
-      return {
-        ...state,
-        latest: state.latest,
-        historyCount: history.length,
-        historyError: state.historyError || null,
-        stale,
-      };
+    subscribe(listener) {
+      if (typeof listener !== 'function') throw new TypeError('Tibber listener must be a function.');
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
+    getStatus,
     getHistory() {
+      if (stopped) throw new Error('Tibber monitor is closed.');
       return { source: 'Tibber Pulse', intervalMinutes: 5, samples: history };
     },
     getPrices() {
       return { ...prices, stale: !prices.fetchedAt || Date.now() - Date.parse(prices.fetchedAt) > 26 * 60 * 60 * 1000 };
     },
     close() {
+      if (closePromise) return closePromise;
       stopped = true;
       if (priceTimer) clearInterval(priceTimer);
       priceTimer = null;
       if (retryTimer) clearTimeout(retryTimer);
       retryTimer = null;
-      if (socket) socket.close(1000, 'Overwatch server stopping');
-      socket = null;
-      historyStore.close();
+      closePromise = (async () => {
+        await Promise.all([connectPromise, priceRefreshPromise].filter(Boolean).map(promise => promise.catch(() => {})));
+        const activeSocket = socket;
+        if (activeSocket && activeSocket.readyState !== WebSocket.CLOSED) {
+          await new Promise(resolve => {
+            const timeout = setTimeout(resolve, 2000);
+            activeSocket.once('close', () => { clearTimeout(timeout); resolve(); });
+            try { activeSocket.close(1000, 'Overwatch server stopping'); }
+            catch { clearTimeout(timeout); resolve(); }
+          });
+        }
+        if (socket === activeSocket) socket = null;
+        historyStore.close();
+        listeners.clear();
+      })();
+      return closePromise;
     },
   };
 }
