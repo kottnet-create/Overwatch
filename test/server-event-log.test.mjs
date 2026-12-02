@@ -69,6 +69,11 @@ test('server shares one external event log between GROHE and Tapo',async t=>{
   assert.ok(events.some(event=>event.source==='Tapo'));
 
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/events?limit=20');
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.ok(payload.events.some(event=>event.source==='GROHE'));
+  assert.ok(payload.events.some(event=>event.source==='Tapo'));
   await server.shutdown();
 
   assert.doesNotThrow(()=>eventLog.getEvents());
