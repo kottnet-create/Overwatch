@@ -434,6 +434,39 @@ async function refreshGrohe(force=false){
  try{return await groheRefreshPromise;}finally{groheRefreshPromise=null;}
 }
 const tapoNumber=n=>n!==null&&n!==undefined&&n!==''&&Number.isFinite(Number(n))?new Intl.NumberFormat('sv-SE',{maximumFractionDigits:2}).format(Number(n)):'—';
+function renderTapoHistoryChart(host,samples,deviceId,mode){
+ host.replaceChildren();
+ const selected=samples.filter(sample=>sample.deviceId===deviceId);
+ const now=Date.now(),svgNS='http://www.w3.org/2000/svg',svg=document.createElementNS(svgNS,'svg');
+ svg.setAttribute('viewBox','0 0 760 190');svg.setAttribute('role','img');
+ const element=(tag,attrs={},label)=>{const node=document.createElementNS(svgNS,tag);Object.entries(attrs).forEach(([key,val])=>node.setAttribute(key,String(val)));if(label!==undefined)node.textContent=label;svg.append(node);return node;};
+ let points=[];
+ if(mode==='power'){
+  const cutoff=now-24*3600000;
+  points=selected.filter(s=>s.parameterId==='current_power'&&Number.isFinite(Number(s.value))&&Date.parse(s.sourceAt)>=cutoff).sort((a,b)=>Date.parse(a.sourceAt)-Date.parse(b.sourceAt));
+  if(points.length<2){const empty=document.createElement('p');empty.className='note';empty.textContent='Inte tillräckligt med effektmätningar för en dygnsgraf ännu.';host.append(empty);return;}
+  const values=points.map(p=>Number(p.value)),max=Math.max(10,...values)*1.12,first=Date.parse(points[0].sourceAt),last=Date.parse(points.at(-1).sourceAt);
+  for(let i=0;i<3;i++){const y=20+i*65;element('line',{x1:42,x2:748,y1:y,y2:y,stroke:'#30343a'});element('text',{x:2,y:y+4},(max*(1-i/2)/1000).toFixed(2)+' kW');}
+  const coords=points.map(p=>[42+(Date.parse(p.sourceAt)-first)/Math.max(1,last-first)*706,20+(max-Number(p.value))/max*130]);
+  element('polyline',{points:coords.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ff7a24','stroke-width':2.5,'stroke-linejoin':'round'});
+  element('text',{x:42,y:178},formatTime(points[0].sourceAt));element('text',{x:748,y:178,'text-anchor':'end'},formatTime(points.at(-1).sourceAt));
+  svg.setAttribute('aria-label','Effekt senaste 24 timmarna i watt');
+ }else{
+  const byDay=new Map();
+  for(const sample of selected.filter(s=>s.parameterId==='today_energy'&&Number.isFinite(Number(s.value)))){
+   const date=new Date(sample.sourceAt);if(!Number.isFinite(date.getTime()))continue;
+   const key=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+   byDay.set(key,Math.max(byDay.get(key)??0,Number(sample.value)));
+  }
+  points=[...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-30);
+  if(!points.length){const empty=document.createElement('p');empty.className='note';empty.textContent='Daglig energihistorik byggs upp när nya mätningar samlas in.';host.append(empty);return;}
+  const max=Math.max(0.1,...points.map(p=>p[1]))*1.15,slot=706/points.length;
+  for(let i=0;i<3;i++){const y=20+i*65;element('line',{x1:42,x2:748,y1:y,y2:y,stroke:'#30343a'});element('text',{x:2,y:y+4},(max*(1-i/2)).toFixed(2));}
+  points.forEach(([date,kwh],i)=>{const height=kwh/max*130,x=42+i*slot+slot*.12;const bar=element('rect',{x,y:150-height,width:Math.max(2,slot*.76),height,rx:2,fill:'#ff7a24',opacity:.85});const title=document.createElementNS(svgNS,'title');title.textContent=date+': '+tapoNumber(kwh)+' kWh';bar.append(title);if(i===0||i===points.length-1||i%5===0)element('text',{x:x+slot*.35,y:178,'text-anchor':'middle'},date.slice(5));});
+  svg.setAttribute('aria-label','Daglig energiförbrukning senaste 30 dagarna i kilowattimmar');
+ }
+ host.append(svg);
+}
 function renderTapoPage(){
  const host=$('tapo-device-grid');if(!host)return;
  const devices=Array.isArray(tapoSummary?.devices)?tapoSummary.devices:tapoDevices;
@@ -457,6 +490,7 @@ function renderTapoPage(){
   const meta=document.createElement('p');meta.className='note';meta.textContent=device.ip+' · '+(device.deviceOn===null?'Strömstatus okänd':device.deviceOn?'Uttaget är på':'Uttaget är av')+(device.lastError?' · '+device.lastError:'');
   tile.append(meta);host.append(tile);
  }
+ const chartGrid=$('tapo-history-charts');if(chartGrid){chartGrid.replaceChildren();for(const device of devices){const section=document.createElement('article');section.className='card tapo-history-device';const heading=document.createElement('div');heading.className='heading';const title=document.createElement('h2');title.textContent=device.name;heading.append(title);section.append(heading);for(const [mode,label] of [['power','Effekt senaste 24 timmarna'],['daily','Energi per dygn · senaste 30 dagarna']]){const group=document.createElement('div');group.className='tapo-history-chart-block';const caption=document.createElement('p');caption.className='note';caption.textContent=label;const plot=document.createElement('div');plot.className='chart tapo-history-chart';caption.append();group.append(caption,plot);section.append(group);renderTapoHistoryChart(plot,tapoHistory,device.id,mode);}chartGrid.append(section);}}
  const body=$('tapo-history-table');if(body){body.replaceChildren();const rows=[...tapoHistory].slice(-30).reverse();for(const sample of rows){const row=document.createElement('tr');[sample.deviceName,sample.parameterName,tapoNumber(sample.value)+' '+sample.unit,formatTime(sample.sourceAt)].forEach(value=>{const cell=document.createElement('td');cell.textContent=value;row.append(cell);});body.append(row);}if(!rows.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=4;cell.textContent='Ingen historik ännu. Mätvärden visas när uttagen har lästs in.';row.append(cell);body.append(row);}}
 }
 async function refreshTapo(force=false){
