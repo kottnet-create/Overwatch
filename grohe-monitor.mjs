@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {createGrohe} from './grohe.mjs';
 import {createMeasurementStore} from './measurement-store.mjs';
+import {createEventLog} from './event-log.mjs';
 
 const SOURCE='GROHE';
 const MAX_HISTORY_HOURS=24*30;
@@ -62,16 +63,28 @@ export function createGroheMonitor({
     ?path.resolve(root,process.env.OVERWATCH_DB_PATH)
     :path.join(root,'data','overwatch.sqlite'),
   now=()=>Date.now(),
+  eventLog,
 }={}){
   let store=null;
   let devices=[];
   let lastSuccessAt=null;
   let lastError=null;
   let refreshing=null;
+  let closed=false;
+  let closing=null;
   let lastRecordedSourceAt=null;
   let dailyWater=[];
   let dailyWaterAvailable=false;
   let dailyWaterError=null;
+  let eventLogInstance=eventLog||null;
+  const ownsEventLog=!eventLog;
+
+  function getEventLog(){
+    if(!eventLogInstance){
+      eventLogInstance=createEventLog({dbPath,now});
+    }
+    return eventLogInstance;
+  }
 
   function getStore(){
     if(!store){
@@ -85,15 +98,34 @@ export function createGroheMonitor({
   }
 
   async function refresh(){
-    if(refreshing)return refreshing;
+  	if(closed)throw new Error('GROHE monitor is closed.');
+  	if(refreshing)return refreshing;
     refreshing=(async()=>{
       try{
         const auth=grohe.status();
         if(!auth.connected){
           lastError=auth.configured?'GROHE is not connected.':'GROHE is not configured.';
+          getEventLog().setIssue({
+            source:SOURCE,scope:'configuration',issueKey:'credentials',
+            active:!auth.configured,severity:'error',
+            message:'GROHE saknar giltig konfiguration eller inloggning.',
+          });
+          getEventLog().setConnectionState({
+            source:SOURCE,scope:'provider',connected:false,
+            message:auth.configured
+              ?'GROHE-anslutningen har brutits.'
+              :'GROHE är inte anslutet.',
+          });
           return {updated:false,reason:lastError};
         }
+        getEventLog().setIssue({
+          source:SOURCE,scope:'configuration',issueKey:'credentials',active:false,
+        });
         const dashboard=await grohe.getDashboard();
+        getEventLog().setConnectionState({
+          source:SOURCE,scope:'provider',connected:true,
+          message:'GROHE-anslutningen har återställts.',
+        });
         const nextDevices=[];
         const batches=[];
         const nextDailyWater=[];
@@ -116,6 +148,14 @@ export function createGroheMonitor({
               }catch{
                 deviceError=true;
               }
+              getEventLog().setIssue({
+                source:SOURCE,scope:key,issueKey:'device_data_unavailable',
+                active:deviceError,severity:'warning',
+                message:deviceError
+                  ?`${String(appliance.name||'GROHE-enhet')} kunde inte hämta enhetsdata.`
+                  :`${String(appliance.name||'GROHE-enhet')} hämtar enhetsdata igen.`,
+                details:{kind:Number(appliance.type)===103?'guard':Number(appliance.type)===101?'sense':'unknown'},
+              });
               const measurement=details?.data_latest?.measurement??null;
               const type=Number(appliance.type);
               const latestAt=typeof measurement?.timestamp==='string'?measurement.timestamp:null;
@@ -124,6 +164,18 @@ export function createGroheMonitor({
               const dataFreshness=measurementAgeMs===null?'missing'
                 :measurementAgeMs < -30000?'invalid'
                 :measurementAgeMs > (FRESHNESS_MAX_AGE[type]??30*60*1000)?'stale':'fresh';
+              const statusMap=asStatusMap(status);
+              const connectionValue=Number(statusMap.connection);
+              if(connectionValue===0||connectionValue===1){
+                const connected=connectionValue===1;
+                getEventLog().setConnectionState({
+                  source:SOURCE,scope:key,connected,
+                  message:connected
+                    ?`${String(appliance.name||'GROHE-enhet')} har återanslutit.`
+                    :`${String(appliance.name||'GROHE-enhet')} är frånkopplad.`,
+                  details:{kind:type===103?'guard':type===101?'sense':'unknown'},
+                });
+              }
               const notificationList=Array.isArray(details?.notifications)?details.notifications:[];
               if(type===103&&status.some(item=>item?.type==='connection'&&Number(item.value)===1)&&
                 typeof grohe.getAggregatedData==='function'){
@@ -155,7 +207,7 @@ export function createGroheMonitor({
                 lastMeasurementAt:latestAt,
                 measurementAgeMs:measurementAgeMs===null?null:Math.max(0,measurementAgeMs),
                 dataFreshness,
-                status:asStatusMap(status),
+                status:statusMap,
                 notifications:notificationList.map(item=>({
                   category:item.category??null,
                   type:item.type??null,
@@ -230,10 +282,18 @@ export function createGroheMonitor({
         lastSuccessAt=new Date(now()).toISOString();
         lastError=nextDevices.some(device=>!device.available)
           ?'Some GROHE device details could not be loaded.':null;
+        getEventLog().setIssue({
+          source:SOURCE,scope:'provider',issueKey:'refresh_failed',active:false,
+        });
         return {updated:true,deviceCount:devices.length,lastSuccessAt};
       }catch(error){
         lastError=error?.message==='GROHE is not connected.'
           ?error.message:'GROHE data could not be refreshed.';
+        getEventLog().setIssue({
+          source:SOURCE,scope:'provider',issueKey:'refresh_failed',active:true,
+          severity:'error',message:'GROHE kunde inte uppdatera informationen.',
+          details:{error:String(error?.message||'Unknown error').slice(0,300)},
+        });
         return {updated:false,reason:lastError};
       }
     })();
@@ -333,10 +393,34 @@ export function createGroheMonitor({
     };
   }
 
-  function close(){
-    if(store){store.close();store=null;}
-    grohe.close?.();
-  }
+  async function close(){
+    if(closing)return closing;
 
-  return {refresh,getStatus,getDevices,getHistory,getSummary,close};
+    closed=true;
+
+    closing=(async()=>{
+      if(refreshing){
+        try{
+          await refreshing;
+        }catch{
+          // Stäng resurserna även om uppdateringen misslyckades.
+        }
+      }
+
+      if(store){
+        store.close();
+        store=null;
+      }
+
+      if(ownsEventLog&&eventLogInstance){
+        eventLogInstance.close();
+        eventLogInstance=null;
+      }
+
+      await grohe.close?.();
+    })();
+  return closing;
+}
+
+return {refresh,getStatus,getDevices,getHistory,getSummary,close};
 }
