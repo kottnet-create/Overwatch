@@ -155,7 +155,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
  const collectNibe=()=>{
   if(shutdownStarted)return Promise.resolve();
   if(collectNibePromise)return collectNibePromise;
-  collectNibePromise=(async()=>{try{const payload=await myUplink.fetchPointData();if(!shutdownStarted)nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}})().finally(()=>{collectNibePromise=null;});
+  collectNibePromise=(async()=>{try{const payload=await myUplink.fetchPointData();nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}})().finally(()=>{collectNibePromise=null;});
   return collectNibePromise;
  };
  const collectGrohe=()=>{
