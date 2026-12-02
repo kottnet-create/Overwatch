@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readHistory} from './history.mjs';
+import {createEventLog} from './event-log.mjs';
 import {createTibberMonitor} from './tibber.mjs';
 import {createNordPoolPrices} from './nordpool-prices.mjs';
 import {createMyUplink} from './myuplink.mjs';
@@ -20,9 +21,16 @@ import {getCameraPtzStatus,getCameraPtzDiagnostics,listCameraPresets,moveCamera,
 const root=path.dirname(fileURLToPath(import.meta.url));
 async function readJsonBody(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw new Error('Request body too large.');}if(!raw)return {};const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid request body.');return value;}
 const routes={'/':'index.html','/index.html':'index.html','/favicon.svg':'favicon.svg','/style.css':'style.css','/app.js':'app.js','/model.js':'model.js','/config.js':'config.js','/assets/starter-house.svg':'assets/starter-house.svg'};
-export function createServer({historyFile=path.join(root,'data/history.json'),tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor=createGroheMonitor({root}),tapoMonitor=createTapoMonitor({root}),autoCollect=false}={}){
+export function createServer({historyFile=path.join(root,'data/history.json'),eventLog:providedEventLog,tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor:providedGroheMonitor,tapoMonitor:providedTapoMonitor,autoCollect=false}={}){
+ const dbPath=process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite');
+ const eventLogInstance=providedEventLog||createEventLog({dbPath});
+ const ownsEventLog=!providedEventLog;
+ let shutdownStarted=false;
+ const groheMonitor=providedGroheMonitor||createGroheMonitor({root,dbPath,eventLog:eventLogInstance});
+ const tapoMonitor=providedTapoMonitor||createTapoMonitor({root,dbPath,eventLog:eventLogInstance});
  const server=http.createServer(async(req,res)=>{
   const send=(status,body,type='text/plain; charset=utf-8')=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self' http://127.0.0.1:1984 http://localhost:1984; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});res.end(req.method==='HEAD'?undefined:body)};
+  if(shutdownStarted)return send(503,'Overwatch is shutting down.');
   if(!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(req.headers.host||''))return send(403,'Local host only.');
   let route;try{route=new URL(req.url,'http://localhost').pathname;}catch{return send(400,'Bad request.');}
   const writeRoutes={POST:new Set(['/api/cameras/garage/ptz/move','/api/cameras/garage/ptz/stop','/api/cameras/garage/ptz/presets','/api/cameras/garage/ptz/preset']),DELETE:new Set(['/api/cameras/garage/ptz/preset'])};
@@ -75,6 +83,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
   if(route==='/api/myuplink/history')return send(200,JSON.stringify(nibeHistory.getHistory(new URL(req.url,'http://localhost').searchParams.get('hours')||24)),'application/json');
   if(route==='/api/myuplink/history/quality'){const requestedHours=Number(new URL(req.url,'http://localhost').searchParams.get('hours')||720);return send(200,JSON.stringify(nibeHistory.getPointStats(Number.isFinite(requestedHours)?requestedHours:720)),'application/json');}
   if(route==='/api/myuplink/history/latest')return send(200,JSON.stringify({stats:nibeHistory.stats(),samples:nibeHistory.getLatest()}),'application/json');
+  if(route==='/api/events'&&req.method==='GET'){const query=new URL(req.url,'http://localhost').searchParams;const limit=Number(query.get('limit')||100);const source=query.get('source')||null;return send(200,JSON.stringify({events:eventLogInstance.getEvents({limit,source})}),'application/json');}
   if(route==='/api/history'){try{const data=readHistory(historyFile);return data?send(200,JSON.stringify(data),'application/json'):send(404,'No history yet. Start the recorder first.');}catch{return send(422,'History is invalid or too large. Review the recorder output.');}}
   if(route==='/api/grohe/status'&&req.method==='GET')return send(200,JSON.stringify(groheMonitor.getStatus()),'application/json');
   if(route==='/api/grohe/summary'&&req.method==='GET')return send(200,JSON.stringify(groheMonitor.getSummary?.()||{source:'GROHE',readOnly:true}),'application/json');
@@ -85,7 +94,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
   if(route==='/api/tibber/history')return send(200,JSON.stringify(tibberMonitor.getHistory()),'application/json');
   if(route==='/api/tibber/prices')return send(200,JSON.stringify(tibberMonitor.getPrices()),'application/json');
   if(route==='/api/spot-prices'){
-   nordPoolPrices.refresh().catch(()=>{});
+   refreshNordPoolPrices().catch(()=>{});
    return send(200,JSON.stringify(nordPoolPrices.getStatus()),'application/json');
   }
   let name=routes[route];
@@ -95,18 +104,68 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
   const file=path.join(root,'public',name);
   try{const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink())return send(404,'Not found.');const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};return send(200,fs.readFileSync(file),types[path.extname(file)]);}catch{return send(404,'Not found.');}
  });
- let collectTimer=null,groheTimer=null,tapoTimer=null,retentionTimer=null,collecting=false,collectingGrohe=false,collectingTapo=false;
- const collectNibe=async()=>{if(collecting)return;collecting=true;try{const payload=await myUplink.fetchPointData();nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}finally{collecting=false;}};
- // Retention cleanup runs independently of provider polling, including during outages.
- retentionTimer=setInterval(()=>{try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
+ let collectTimer=null,groheTimer=null,tapoTimer=null,retentionTimer=null;
+ let collectNibePromise=null,collectGrohePromise=null,collectTapoPromise=null,nordPoolRefreshPromise=null;
+ let shutdownPromise=null;
+ const refreshNordPoolPrices=()=>{
+  if(shutdownStarted)return Promise.resolve();
+  if(nordPoolRefreshPromise)return nordPoolRefreshPromise;
+  nordPoolRefreshPromise=Promise.resolve().then(()=>nordPoolPrices.refresh()).finally(()=>{nordPoolRefreshPromise=null;});
+  return nordPoolRefreshPromise;
+ };
+ const collectNibe=()=>{
+  if(shutdownStarted)return Promise.resolve();
+  if(collectNibePromise)return collectNibePromise;
+  collectNibePromise=(async()=>{try{const payload=await myUplink.fetchPointData();nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}})().finally(()=>{collectNibePromise=null;});
+  return collectNibePromise;
+ };
+ const collectGrohe=()=>{
+  if(shutdownStarted)return Promise.resolve();
+  if(collectGrohePromise)return collectGrohePromise;
+  collectGrohePromise=(async()=>{try{await groheMonitor.refresh();}catch(error){console.error('GROHE history collection failed:',error.message);}})().finally(()=>{collectGrohePromise=null;});
+  return collectGrohePromise;
+ };
+ const collectTapo=()=>{
+  if(shutdownStarted)return Promise.resolve();
+  if(collectTapoPromise)return collectTapoPromise;
+  collectTapoPromise=(async()=>{try{await tapoMonitor.refresh();}catch(error){console.error('Tapo history collection failed:',error.message);}})().finally(()=>{collectTapoPromise=null;});
+  return collectTapoPromise;
+ };
+ retentionTimer=setInterval(()=>{if(shutdownStarted)return;try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
  retentionTimer.unref?.();
- const collectGrohe=async()=>{if(collectingGrohe)return;collectingGrohe=true;try{await groheMonitor.refresh();}catch(error){console.error('GROHE history collection failed:',error.message);}finally{collectingGrohe=false;}};
- const collectTapo=async()=>{if(collectingTapo)return;collectingTapo=true;try{await tapoMonitor.refresh();}catch(error){console.error('Tapo history collection failed:',error.message);}finally{collectingTapo=false;}};
- if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();collectGrohe();groheTimer=setInterval(collectGrohe,5*60*1000);groheTimer.unref?.();collectTapo();tapoTimer=setInterval(collectTapo,60*1000);tapoTimer.unref?.();}
- server.on('close',()=>{if(collectTimer)clearInterval(collectTimer);if(groheTimer)clearInterval(groheTimer);if(tapoTimer)clearInterval(tapoTimer);if(retentionTimer)clearInterval(retentionTimer);tibberMonitor.close();myUplink.close();nibeHistory.close();groheMonitor.close();tapoMonitor.close();});
+ if(autoCollect){
+  collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();
+  collectGrohe();groheTimer=setInterval(collectGrohe,5*60*1000);groheTimer.unref?.();
+  collectTapo();tapoTimer=setInterval(collectTapo,60*1000);tapoTimer.unref?.();
+ }
+ function shutdown(){
+  if(shutdownPromise)return shutdownPromise;
+  shutdownStarted=true;
+  shutdownPromise=(async()=>{
+   for(const timer of [collectTimer,groheTimer,tapoTimer,retentionTimer])if(timer)clearInterval(timer);
+   collectTimer=groheTimer=tapoTimer=retentionTimer=null;
+   let shutdownError=null;
+   try{
+    if(server.listening)await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+   }catch(error){shutdownError=error;}
+   await Promise.all([collectNibePromise,collectGrohePromise,collectTapoPromise,nordPoolRefreshPromise].filter(Boolean).map(p=>p.catch(error=>{shutdownError??=error;})));
+   for(const [name,resource] of [['Tibber',tibberMonitor],['myUplink',myUplink],['NIBE history',nibeHistory],['GROHE',groheMonitor],['Tapo',tapoMonitor]]){
+    try{await resource.close?.();}catch(error){shutdownError??=error;console.error(name+' shutdown failed:',error);}
+   }
+   if(ownsEventLog){try{eventLogInstance.close();}catch(error){shutdownError??=error;}}
+   if(shutdownError)throw shutdownError;
+  })();
+  return shutdownPromise;
+ }
+ server.shutdown=shutdown;
+ server.on('close',()=>{if(!shutdownStarted)shutdown().catch(error=>console.error('Overwatch shutdown failed:',error));});
  return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const port=Number(process.env.PORT||8780);if(!Number.isInteger(port)||port<1024||port>65535)throw Error('PORT must be between 1024 and 65535.');
- const server=createServer({autoCollect:true});server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'Port is already in use. Set PORT to a free port.':e.message);process.exitCode=1;});server.listen(port,'127.0.0.1',()=>console.log('OVERWATCH: http://127.0.0.1:'+port+' · local only'));
+ const server=createServer({autoCollect:true});
+ const stop=()=>{server.shutdown().catch(error=>{console.error('Overwatch shutdown failed:',error);process.exitCode=1;});};
+ process.once('SIGINT',stop);process.once('SIGTERM',stop);
+ server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'Port is already in use. Set PORT to a free port.':e.message);process.exitCode=1;});
+ server.listen(port,'127.0.0.1',()=>console.log('OVERWATCH: http://127.0.0.1:'+port+' · local only'));
 }
