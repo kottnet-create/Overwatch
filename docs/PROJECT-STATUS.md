@@ -528,3 +528,54 @@ The earlier missing `path` import in `test/go2rtc-process.test.mjs` was fixed in
 No application code was changed as part of this documentation update. Keep local `extras/` content and private `go2rtc.yaml` out of Git. Keep Overwatch bound to loopback; no LAN/WAN exposure was introduced. `main` remains untouched and no merge was performed.
 
 Detailed milestone handoff: [go2rtc lifecycle verification — 2026-12-02](handoffs/2026-12-02-go2rtc-verification.md).
+
+
+## VPN migration — NordLynx/Meshnet to UniFi WireGuard — 2026-12-02
+
+### Decision and architecture boundary
+
+- The user accepted replacing the NordVPN Meshnet/NordLynx remote-access approach with WireGuard hosted on the UniFi UCG Ultra.
+- Overwatch itself remains local and independent of the VPN. Remote access is a separate, restricted network-access layer for explicitly approved devices.
+- Keep Overwatch bound to `127.0.0.1` unless a separately reviewed and approved access design requires a change. Do not expose it directly to the LAN/WAN or weaken the existing local-only protections as a shortcut.
+- Preserve the isolated IoT network and do not broaden access to IoT devices.
+
+### Prior NordLynx/Meshnet work — partial, not operational
+
+- A separate branch, `feature/meshnet-remote-access`, contains WIP changes to `server.mjs` and `test/starter.test.mjs`; a prior user-reported run on that branch passed 90/90 tests.
+- The WIP included Meshnet allowlist / Host / Origin handling and a local `.env` allowlist entry for `100.86.118.194:8780`.
+- A Windows Firewall inbound rule was configured for TCP 8780, remote Samsung Meshnet address `100.83.121.125`, on interface `NordLynx` (profile Any).
+- No portproxy was created.
+- The Overwatch server still bound to `127.0.0.1`; therefore this work did not establish working Meshnet access to Overwatch and was expected to be superseded by the UniFi approach.
+- The Meshnet WIP stash is recorded as `stash@{1}` on `feature/meshnet-remote-access`. Do not apply, pop, or delete it without inspecting it and obtaining the user's approval.
+
+### UniFi WireGuard — planned/partially inspected, not yet verified active
+
+Recorded configuration observations and plan:
+- Gateway: UniFi UCG Ultra.
+- DDNS hostname: `overwatch-hem.duckdns.org`; it was checked and resolved to `217.208.171.237` at the time of the prior session.
+- WAN1 had a public IPv4 address via DHCP (`217.208.171.237` at the time checked).
+- Upstream CPE/NAT behavior and inbound UDP reachability were not verified.
+- Planned WireGuard listen port: UDP `51820`.
+- Planned VPN network: `192.168.2.0/24`, gateway `192.168.2.1`.
+- Intended first client: `Overwatch-PC`, planned VPN address `192.168.2.2`.
+
+Important status distinction:
+- WireGuard server creation/activation and configuration download were **not confirmed**.
+- A first client profile was displayed in the UI, but generation/export/import was **not confirmed**.
+- No UniFi firewall-rule or port-forward changes were made in the recorded session.
+- No successful remote VPN connection or Overwatch access over WireGuard was confirmed.
+- The intended access policy was narrowly scoped: approved VPN clients to the Overwatch host `192.168.1.218`, TCP port `8780` only; keep IoT isolation. Add the Samsung S23 as a separate approved client after the PC path is verified.
+
+### Next steps when VPN work resumes
+
+1. Inspect the UCG Ultra and confirm whether the WireGuard server exists and is active; do not recreate it blindly.
+2. Confirm whether the `Overwatch-PC` client profile has actually been generated, exported and imported.
+3. Verify the upstream CPE/NAT path and UDP 51820 reachability before making any port-forward/firewall change.
+4. Design and test how a VPN client can reach the local-only Overwatch service without casually changing its loopback binding. The current `127.0.0.1` binding means the planned VPN-to-`192.168.1.218:8780` rule alone does not establish a working path.
+5. Only after the access path is understood, apply narrowly scoped UniFi rules with explicit user approval; do not grant VPN clients broad access to the LAN or IoT network.
+6. Verify PC access first, then add the Samsung S23 separately.
+
+No VPN or firewall changes should be made without the user's explicit approval. Do not change `main`, merge branches, or alter the Meshnet stash as part of this documentation update.
+
+
+Detailed current milestone record: [VPN migration — UniFi WireGuard status and next steps](handoffs/2026-12-02-go2rtc-verification.md#vpn-migration-nordlynxmeshnet-to-unifi-wireguard).
