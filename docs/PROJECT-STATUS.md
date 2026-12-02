@@ -1,13 +1,13 @@
 # Overwatch — project status and chat handoff
 
-Last updated: 2026-11-26
+Last updated: 2026-12-02
 
 > This file is the quick-start memory for future development sessions. It summarizes the current project direction and points to the detailed technical plan. It is not a substitute for inspecting the actual code before editing it.
 
 ## Repository and working branch
 
 - Repository: https://github.com/kottnet-create/Overwatch
-- Active development branch confirmed during this update: `overwatch-foundation`
+- Active development branch confirmed during this update: `feature/dashboard-energy-overview`
 - Do not assume that `main` is the working branch. Do not make changes to `main` unless explicitly requested.
 - Inspect the current branch, working tree and recent commits before making changes.
 - Keep changes small, test them, and report exact files changed and test results.
@@ -510,3 +510,21 @@ Next: continue with provider-neutral energy-flow readiness and data-quality diag
 - Explicit Demo selection continues to show synthetic energy tiles and history, clearly marked as demo data. Outside Demo, missing live provider data remains unavailable rather than falling back to synthetic values.
 - Live overview shows Tibber phase current and voltage individually without inferring total power.
 - Local tests and Edge/browser checks remain pending on the Windows checkout.
+
+
+## go2rtc lifecycle verified — 2026-12-02
+
+The managed go2rtc process lifecycle is now verified in the user's local Windows environment on `feature/dashboard-energy-overview`.
+
+User-reported verification:
+- `npm.cmd test`: 99 tests, 99 pass, 0 fail.
+- Overwatch starts with `npm.cmd start` and listens on `http://127.0.0.1:8780` (local only).
+- go2rtc starts automatically with the server.
+- The garage camera image is visible in Overwatch.
+- Ctrl+C shutdown reports `go2rtc stopped (SIGTERM)`, confirming the child process is stopped during normal server shutdown.
+
+The earlier missing `path` import in `test/go2rtc-process.test.mjs` was fixed in commit `b83d00dd02f7f8a9b204640ac644be7acf47639a`; the user then reran the full suite and reported 99/99 passing.
+
+No application code was changed as part of this documentation update. Keep local `extras/` content and private `go2rtc.yaml` out of Git. Keep Overwatch bound to loopback; no LAN/WAN exposure was introduced. `main` remains untouched and no merge was performed.
+
+Detailed milestone handoff: [go2rtc lifecycle verification — 2026-12-02](handoffs/2026-12-02-go2rtc-verification.md).
