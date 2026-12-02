@@ -183,7 +183,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
  retentionTimer=setInterval(()=>{if(shutdownStarted)return;try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
  retentionTimer.unref?.();
  if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();collectGrohe();groheTimer=setInterval(collectGrohe,5*60*1000);groheTimer.unref?.();collectTapo();tapoTimer=setInterval(collectTapo,60*1000);tapoTimer.unref?.();}
- server.on('listening',()=>{plejdMonitor.start?.();});
+ server.on('listening',()=>{if(!shutdownStarted)plejdMonitor.start?.();});
  async function shutdown(){
   if(shutdownPromise)return shutdownPromise;
   shutdownStarted=true;
