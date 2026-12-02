@@ -363,6 +363,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
     },
     getStatus,
     getHistory() {
+      if (stopped) throw new Error('Tibber monitor is closed.');
       return { source: 'Tibber Pulse', intervalMinutes: 5, samples: history };
     },
     getPrices() {
