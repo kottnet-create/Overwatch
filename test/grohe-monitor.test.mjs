@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createGroheMonitor} from '../grohe-monitor.mjs';
+import {createEventLog} from '../event-log.mjs';
 
 function fixture(){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'overwatch-grohe-monitor-'));
@@ -141,4 +142,28 @@ test('GROHE history excludes disconnected devices while keeping them in device i
   assert.equal(monitor.getDevices()[0].status.connection,0);
   assert.equal(monitor.getHistory(24).count,0);
   assert.equal(monitor.getSummary().guardConnected,false);
+});
+
+
+test('GROHE close waits for an active refresh and leaves an injected EventLog open',async t=>{
+  const f=fixture();
+  const eventLog=createEventLog({dbPath:f.dbPath,now:()=>f.now});
+  let release;
+  let started;
+  const startedPromise=new Promise(resolve=>{started=resolve;});
+  const gate=new Promise(resolve=>{release=resolve;});
+  const grohe={...f.grohe,getDashboard:async()=>{started();await gate;return {locations:[]};}};
+  const monitor=createGroheMonitor({root:f.root,dbPath:f.dbPath,grohe,now:()=>f.now,eventLog});
+  t.after(()=>{eventLog.close();fs.rmSync(f.root,{recursive:true,force:true});});
+  const refreshPromise=monitor.refresh();
+  await startedPromise;
+  let closed=false;
+  const closePromise=monitor.close().then(()=>{closed=true;});
+  await assert.rejects(monitor.refresh(),/GROHE monitor is closed/);
+  await Promise.resolve();
+  assert.equal(closed,false,'close waits while the provider refresh is active');
+  release();
+  await refreshPromise;
+  await closePromise;
+  assert.doesNotThrow(()=>eventLog.getEvents(),'an injected EventLog remains owned by its caller');
 });
