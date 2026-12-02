@@ -9,3 +9,6 @@ release/verification.json
 
 # Private camera bridge configuration and credentials
 go2rtc.yaml
+
+# Local-only bundled tools and virtual environments
+/extras/
