@@ -213,5 +213,9 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const port=Number(process.env.PORT||8780);if(!Number.isInteger(port)||port<1024||port>65535)throw Error('PORT must be between 1024 and 65535.');
- const server=createServer({autoCollect:true});server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'Port is already in use. Set PORT to a free port.':e.message);process.exitCode=1;});server.listen(port,'127.0.0.1',()=>console.log('OVERWATCH: http://127.0.0.1:'+port+' · local only'));
+ const server=createServer({autoCollect:true});
+ const stop=()=>{server.shutdown().catch(error=>{console.error('Overwatch shutdown failed:',error);process.exitCode=1;});};
+ process.once('SIGINT',stop);process.once('SIGTERM',stop);
+ server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'Port is already in use. Set PORT to a free port.':e.message);process.exitCode=1;});
+ server.listen(port,'127.0.0.1',()=>console.log('OVERWATCH: http://127.0.0.1:'+port+' · local only'));
 }
