@@ -551,3 +551,14 @@
 .event-log-item time{grid-column:2;grid-row:1/4;align-self:center;color:var(--muted);font:10px ui-monospace,monospace;text-align:right}
 .event-log-empty{padding:22px;border:1px dashed var(--line);border-radius:4px;color:var(--muted);font-size:12px;text-align:center}
 @media(max-width:600px){.event-log-item{grid-template-columns:minmax(0,1fr)}.event-log-item time{grid-column:1;grid-row:auto;text-align:left}.event-log-item p{grid-column:1}.event-log-actions{width:100%}.event-log-actions select{flex:1;min-width:0}}
+
+.tapo-history-intro{margin-top:26px}
+.tapo-history-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0 22px}
+.tapo-history-device{min-width:0}
+.tapo-history-device h2{font-size:18px;margin:4px 0}
+.tapo-history-chart-block+.tapo-history-chart-block{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+.tapo-history-chart-block>.note{margin:0 0 4px}
+.tapo-history-chart{height:170px}
+.tapo-history-chart svg{width:100%;height:100%;display:block}
+.tapo-history-chart svg text{fill:var(--muted);font:10px ui-monospace,monospace}
+@media(max-width:850px){.tapo-history-grid{grid-template-columns:1fr}}
