@@ -56,8 +56,9 @@ test('Tapo reports partial device failures without blocking the other plug',asyn
   t.after(()=>{monitor.close();fs.rmSync(f.root,{recursive:true,force:true});});
   const result=await monitor.refresh();
   assert.equal(result.connectedCount,1);
-  assert.equal(monitor.getDevices()[0].connected,false);
-  assert.equal(monitor.getDevices()[1].connected,true);
+  // Device order is basement dehumidifier (.31), then computer (.120).
+  assert.equal(monitor.getDevices()[0].connected,true);
+  assert.equal(monitor.getDevices()[1].connected,false);
   assert.equal(monitor.getHistory(24).count,3);
 });
 
