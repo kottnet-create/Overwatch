@@ -190,20 +190,21 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
    tibberClients.clear();
 
    // Stop accepting requests and let active HTTP requests finish before closing their resources.
-   if(server.listening){
-    await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+   let shutdownError=null;
+   try{
+    if(server.listening){
+     await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+    }
+   }catch(error){shutdownError=error;}
+
+   await Promise.all([collectNibePromise,collectGrohePromise,collectTapoPromise].filter(Boolean).map(promise=>promise.catch(error=>{shutdownError??=error;})));
+   for(const [name,resource] of [['Plejd',plejdMonitor],['Tibber',tibberMonitor],['myUplink',myUplink],['NIBE history',nibeHistory],['GROHE',groheMonitor],['Tapo',tapoMonitor]]){
+    try{await resource.close?.();}catch(error){shutdownError??=error;console.error(name+' shutdown failed:',error);}
    }
 
-   await Promise.all([collectNibePromise,collectGrohePromise,collectTapoPromise].filter(Boolean).map(promise=>promise.catch(()=>{})));
-   await plejdMonitor.close?.();
-   await tibberMonitor.close?.();
-   await myUplink.close?.();
-   await nibeHistory.close?.();
-   await groheMonitor.close?.();
-   await tapoMonitor.close?.();
-
    // The shared EventLog is the final resource to close, and only its owner closes it.
-   if(ownsEventLog)eventLogInstance.close();
+   if(ownsEventLog){try{eventLogInstance.close();}catch(error){shutdownError??=error;}}
+   if(shutdownError)throw shutdownError;
   })();
   return shutdownPromise;
  }
