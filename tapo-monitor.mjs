@@ -81,7 +81,7 @@ export function createTapoMonitor({
     refreshing=(async()=>{
       if(!username||!password){
         lastError='TAPO_USERNAME and TAPO_PASSWORD are not configured in the private .env file.';
-        getEventLog().setIssue({source:SOURCE,scope:'configuration',issueKey:'missing_credentials',active:true,severity:'error',message:'Tapo saknar inloggningsuppgifter i den privata .env-filen.'});
+        // Avoid creating the shared SQLite database for an unconfigured provider.
         for(const device of states.values()){
           device.connected=false;device.lastError='Tapo credentials are not configured.';
         }
