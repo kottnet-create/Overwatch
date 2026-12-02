@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createTapoMonitor} from '../tapo-monitor.mjs';
+import {createEventLog} from '../event-log.mjs';
 
 function fixture(){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'overwatch-tapo-'));
@@ -55,8 +56,9 @@ test('Tapo reports partial device failures without blocking the other plug',asyn
   t.after(()=>{monitor.close();fs.rmSync(f.root,{recursive:true,force:true});});
   const result=await monitor.refresh();
   assert.equal(result.connectedCount,1);
-  assert.equal(monitor.getDevices()[0].connected,false);
-  assert.equal(monitor.getDevices()[1].connected,true);
+  // Device order is basement dehumidifier (.31), then computer (.120).
+  assert.equal(monitor.getDevices()[0].connected,true);
+  assert.equal(monitor.getDevices()[1].connected,false);
   assert.equal(monitor.getHistory(24).count,3);
 });
 
@@ -84,4 +86,34 @@ test('Tapo does not turn missing energy fields into zero measurements',async t=>
   assert.equal(monitor.getHistory(24).count,0);
   assert.equal(monitor.getSummary().devices[0].currentPowerW,null);
   assert.equal(monitor.getSummary().devices[0].todayEnergyKwh,null);
+});
+
+
+test('Tapo close waits for an active refresh and leaves an injected EventLog open',async t=>{
+  const f=fixture();
+  const eventLog=createEventLog({dbPath:f.dbPath,now:()=>f.now});
+  let release;
+  let started;
+  const startedPromise=new Promise(resolve=>{started=resolve;});
+  const gate=new Promise(resolve=>{release=resolve;});
+  const monitor=createTapoMonitor({
+    root:f.root,dbPath:f.dbPath,now:()=>f.now,eventLog,
+    username:'test@example.com',password:'not-a-real-password',
+    deviceFactory:async()=>({
+      getDeviceInfo:async()=>{started();await gate;return {device_on:1};},
+      getEnergyUsage:async()=>({current_power:1000,today_energy:10,month_energy:20}),
+    }),
+  });
+  t.after(()=>{eventLog.close();fs.rmSync(f.root,{recursive:true,force:true});});
+  const refreshPromise=monitor.refresh();
+  await startedPromise;
+  let closed=false;
+  const closePromise=monitor.close().then(()=>{closed=true;});
+  await assert.rejects(monitor.refresh(),/Tapo monitor is closed/);
+  await Promise.resolve();
+  assert.equal(closed,false,'close waits while the device refresh is active');
+  release();
+  await refreshPromise;
+  await closePromise;
+  assert.doesNotThrow(()=>eventLog.getEvents(),'an injected EventLog remains owned by its caller');
 });
