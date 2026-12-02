@@ -262,25 +262,27 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
   }
 
   function openSocket(url, home) {
-    socket = new WebSocket(url, 'graphql-transport-ws', {
+    const ws = new WebSocket(url, 'graphql-transport-ws', {
       headers: { 'User-Agent': USER_AGENT },
       handshakeTimeout: 15000,
       perMessageDeflate: false,
     });
+    socket = ws;
     let acknowledged = false;
-    socket.on('open', () => {
-      if (stopped) { socket.close(); return; }
-      socket.send(JSON.stringify({ type: 'connection_init', payload: { token } }));
+
+    ws.on('open', () => {
+      if (stopped || socket !== ws) { ws.close(); return; }
+      ws.send(JSON.stringify({ type: 'connection_init', payload: { token } }));
     });
-    socket.on('message', raw => {
-      if (stopped) return;
+    ws.on('message', raw => {
+      if (stopped || socket !== ws) return;
       let message;
       try { message = JSON.parse(raw.toString()); } catch { return; }
       if (message.type === 'connection_ack') {
         acknowledged = true;
         retryAttempt = 0;
         update({ status: 'connected', message: 'Connected to Tibber live measurements.', homeName: home.appNickname || 'Home' });
-        socket.send(JSON.stringify({
+        ws.send(JSON.stringify({
           id: 'overwatch-live',
           type: 'subscribe',
           payload: { query: LIVE_QUERY, variables: { homeId: home.id } },
@@ -304,28 +306,28 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
           }
         }
       } else if (message.type === 'ping') {
-        socket.send(JSON.stringify({ type: 'pong', ...(message.payload ? { payload: message.payload } : {}) }));
+        ws.send(JSON.stringify({ type: 'pong', ...(message.payload ? { payload: message.payload } : {}) }));
       } else if (message.type === 'error' || message.type === 'connection_error') {
         const detail = Array.isArray(message.payload) ? message.payload.map(x => x.message).join('; ') : 'Tibber WebSocket reported an error.';
         update({ status: 'error', message: detail });
-        socket.close();
+        ws.close();
       } else if (message.type === 'complete') {
         update({ status: 'disconnected', message: 'Tibber ended the live subscription.' });
       }
     });
-    socket.on('unexpected-response', (_request, response) => {
-      if (stopped) return;
+    ws.on('unexpected-response', (_request, response) => {
+      if (stopped || socket !== ws) return;
       if (response.statusCode === 401 || response.statusCode === 403) {
         update({ status: 'auth_error', message: 'Tibber rejected the token. Check or replace TIBBER_TOKEN in .env.' });
         stopped = true;
       }
     });
-    socket.on('error', error => {
-      if (!stopped) update({ status: 'error', message: error.message });
+    ws.on('error', error => {
+      if (!stopped && socket === ws) update({ status: 'error', message: error.message });
     });
-    socket.on('close', (code, reason) => {
-      socket = null;
-      if (stopped) return;
+    ws.on('close', code => {
+      if (socket === ws) socket = null;
+      if (stopped || socket !== null) return;
       if (code === 4401 || code === 4403) {
         stopped = true;
         update({ status: 'auth_error', message: 'Tibber rejected the token. Check or replace TIBBER_TOKEN in .env.' });
