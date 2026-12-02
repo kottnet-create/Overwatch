@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
+import path from 'node:path';
 import test from 'node:test';
 import {createGo2rtcProcess} from '../go2rtc-process.mjs';
 
