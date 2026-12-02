@@ -139,7 +139,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
   if(route==='/api/tibber/history')return send(200,JSON.stringify(tibberMonitor.getHistory()),'application/json');
   if(route==='/api/tibber/prices')return send(200,JSON.stringify(tibberMonitor.getPrices()),'application/json');
   if(route==='/api/spot-prices'){
-   nordPoolPrices.refresh().catch(()=>{});
+   refreshNordPoolPrices().catch(()=>{});
    return send(200,JSON.stringify(nordPoolPrices.getStatus()),'application/json');
   }
   let name=routes[route];
@@ -150,8 +150,14 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
   try{const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink())return send(404,'Not found.');const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};return send(200,fs.readFileSync(file),types[path.extname(file)]);}catch{return send(404,'Not found.');}
  });
  let collectTimer=null,groheTimer=null,tapoTimer=null,retentionTimer=null;
- let collectNibePromise=null,collectGrohePromise=null,collectTapoPromise=null;
+ let collectNibePromise=null,collectGrohePromise=null,collectTapoPromise=null,nordPoolRefreshPromise=null;
  let shutdownPromise=null,shutdownStarted=false;
+ const refreshNordPoolPrices=()=>{
+  if(shutdownStarted)return Promise.resolve();
+  if(nordPoolRefreshPromise)return nordPoolRefreshPromise;
+  nordPoolRefreshPromise=Promise.resolve().then(()=>nordPoolPrices.refresh()).finally(()=>{nordPoolRefreshPromise=null;});
+  return nordPoolRefreshPromise;
+ };
  const collectNibe=()=>{
   if(shutdownStarted)return Promise.resolve();
   if(collectNibePromise)return collectNibePromise;
@@ -197,7 +203,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
     }
    }catch(error){shutdownError=error;}
 
-   await Promise.all([collectNibePromise,collectGrohePromise,collectTapoPromise].filter(Boolean).map(promise=>promise.catch(error=>{shutdownError??=error;})));
+   await Promise.all([collectNibePromise,collectGrohePromise,collectTapoPromise,nordPoolRefreshPromise].filter(Boolean).map(promise=>promise.catch(error=>{shutdownError??=error;})));
    for(const [name,resource] of [['Plejd',plejdMonitor],['Tibber',tibberMonitor],['myUplink',myUplink],['NIBE history',nibeHistory],['GROHE',groheMonitor],['Tapo',tapoMonitor]]){
     try{await resource.close?.();}catch(error){shutdownError??=error;console.error(name+' shutdown failed:',error);}
    }
