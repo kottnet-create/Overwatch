@@ -108,3 +108,30 @@ test('Plejd does not start if the server is already shutting down when it begins
   assert.equal(deps.calls.includes('Plejd start'),false);
   await new Promise(resolve=>server.close(resolve));
 });
+
+
+test('HTTP API rejects requests after shutdown begins without starting provider work',async()=>{
+  let refreshCalls=0;
+  const deps=makeDependencies({
+    groheMonitor:{
+      getStatus:()=>({configured:true,connected:true}),
+      getDevices:()=>[],
+      getHistory:()=>({samples:[]}),
+      refresh:async()=>{refreshCalls++;return {updated:true};},
+    },
+  });
+  const server=createServer({...deps,autoCollect:false});
+  await server.shutdown();
+  await new Promise((resolve,reject)=>{
+    server.once('error',reject);
+    server.listen(0,'127.0.0.1',resolve);
+  });
+  try {
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/grohe/devices');
+    assert.equal(response.status,503);
+    assert.match(await response.text(),/shutting down/i);
+    assert.equal(refreshCalls,0,'provider refresh must not start after shutdown begins');
+  } finally {
+    await new Promise(resolve=>server.close(resolve));
+  }
+});
