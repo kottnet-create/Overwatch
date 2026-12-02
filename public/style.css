@@ -530,3 +530,88 @@
  .reference-dashboard .scene-callout b{font-size:8px}
  .reference-dashboard .scene-callout span{font-size:8px}
 }
+
+
+/* Energy system map: group sources, storage and consumers without implying
+   that unavailable provider measurements are known. */
+.reference-dashboard .scene-flow{
+  left:clamp(12px,2.4%,30px);
+  right:clamp(12px,2.4%,30px);
+  bottom:18px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 34px minmax(0,1.2fr) 34px minmax(0,1fr) minmax(0,.72fr);
+  align-items:stretch;
+  gap:8px;
+  padding:12px;
+  border:1px solid rgba(255,177,92,.42);
+  border-radius:10px;
+  background:rgba(7,10,12,.76);
+  box-shadow:0 8px 26px #0009;
+  backdrop-filter:blur(9px);
+}
+.reference-dashboard .scene-flow .flow-group{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:stretch;
+  gap:6px;
+  min-width:0;
+}
+.reference-dashboard .scene-flow .flow-group-label{
+  color:#ffb15c;
+  font:9px/1.3 ui-monospace,monospace;
+  letter-spacing:1px;
+  text-align:center;
+}
+.reference-dashboard .scene-flow .flow-node{
+  width:100%;
+  min-width:0;
+  white-space:normal;
+  padding:7px 8px;
+  font-size:10px;
+  line-height:1.25;
+  border-color:#8b6a45;
+  background:rgba(13,17,20,.88);
+}
+.reference-dashboard .scene-flow .flow-sources .flow-node{border-color:#d08a3e}
+.reference-dashboard .scene-flow .flow-core .flow-node{border-color:#ffad55}
+.reference-dashboard .scene-flow .flow-uses .flow-node{border-color:#6b9db6}
+.reference-dashboard .scene-flow .flow-water .flow-node{border-color:#42b8d7}
+.reference-dashboard .scene-flow .flow-connector{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#ffb15c;
+  font-size:25px;
+  text-shadow:0 0 12px #ff8a2c;
+}
+.reference-dashboard .scene-flow .flow-disclaimer{
+  grid-column:1/-1;
+  margin:0;
+  color:#c7cdd1;
+  font-size:9px;
+  line-height:1.3;
+  text-align:center;
+}
+@media(max-width:900px){
+  .reference-dashboard .scene-flow{
+    grid-template-columns:minmax(0,1fr) 22px minmax(0,1.1fr) 22px minmax(0,1fr);
+    gap:5px;
+    padding:8px;
+  }
+  .reference-dashboard .scene-flow .flow-water{grid-column:5;grid-row:2}
+  .reference-dashboard .scene-flow .flow-disclaimer{font-size:8px}
+}
+@media(max-width:600px){
+  .reference-dashboard .scene-flow{
+    grid-template-columns:1fr 1fr;
+    bottom:10px;
+    gap:7px;
+    padding:8px;
+  }
+  .reference-dashboard .scene-flow .flow-connector{display:none}
+  .reference-dashboard .scene-flow .flow-group-label{font-size:8px}
+  .reference-dashboard .scene-flow .flow-node{font-size:9px;padding:6px}
+  .reference-dashboard .scene-flow .flow-water{grid-column:auto;grid-row:auto}
+  .reference-dashboard .scene-flow .flow-disclaimer{grid-column:1/-1}
+}
