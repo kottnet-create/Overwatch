@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createGo2rtcProcess} from './go2rtc-process.mjs';
 import {readHistory} from './history.mjs';
 import {createEventLog} from './event-log.mjs';
 import {createTibberMonitor} from './tibber.mjs';
@@ -21,7 +22,7 @@ import {getCameraPtzStatus,getCameraPtzDiagnostics,listCameraPresets,moveCamera,
 const root=path.dirname(fileURLToPath(import.meta.url));
 async function readJsonBody(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw new Error('Request body too large.');}if(!raw)return {};const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid request body.');return value;}
 const routes={'/':'index.html','/index.html':'index.html','/favicon.svg':'favicon.svg','/style.css':'style.css','/app.js':'app.js','/model.js':'model.js','/config.js':'config.js','/assets/starter-house.svg':'assets/starter-house.svg'};
-export function createServer({historyFile=path.join(root,'data/history.json'),eventLog:providedEventLog,tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor:providedGroheMonitor,tapoMonitor:providedTapoMonitor,autoCollect=false}={}){
+export function createServer({historyFile=path.join(root,'data/history.json'),eventLog:providedEventLog,tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor:providedGroheMonitor,tapoMonitor:providedTapoMonitor,autoCollect=false,go2rtcProcess=createGo2rtcProcess({root})}={}){
  const dbPath=process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite');
  const eventLogInstance=providedEventLog||createEventLog({dbPath});
  const ownsEventLog=!providedEventLog;
@@ -152,6 +153,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
    for(const [name,resource] of [['Tibber',tibberMonitor],['myUplink',myUplink],['NIBE history',nibeHistory],['GROHE',groheMonitor],['Tapo',tapoMonitor]]){
     try{await resource.close?.();}catch(error){shutdownError??=error;console.error(name+' shutdown failed:',error);}
    }
+   try{await go2rtcProcess.close?.();}catch(error){shutdownError??=error;console.error('go2rtc shutdown failed:',error);}
    if(ownsEventLog){try{eventLogInstance.close();}catch(error){shutdownError??=error;}}
    if(shutdownError)throw shutdownError;
   })();
@@ -159,6 +161,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
  }
  server.shutdown=shutdown;
  server.on('close',()=>{if(!shutdownStarted)shutdown().catch(error=>console.error('Overwatch shutdown failed:',error));});
+ server.on('listening',()=>{try{go2rtcProcess.start?.();}catch(error){console.error('go2rtc startup failed:',error.message);}});
  return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
