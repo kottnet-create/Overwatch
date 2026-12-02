@@ -18,7 +18,7 @@ test('server shares one external event log between GROHE and Tapo',async t=>{
     root,
     eventLog,
     grohe:{
-      status:()=>({configured:false,connected:false}),
+      status:()=>({configured:true,connected:false}),
       close(){},
     },
   });
