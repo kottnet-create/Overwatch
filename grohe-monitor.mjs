@@ -105,17 +105,19 @@ export function createGroheMonitor({
         const auth=grohe.status();
         if(!auth.connected){
           lastError=auth.configured?'GROHE is not connected.':'GROHE is not configured.';
-          getEventLog().setIssue({
-            source:SOURCE,scope:'configuration',issueKey:'credentials',
-            active:!auth.configured,severity:'error',
-            message:'GROHE saknar giltig konfiguration eller inloggning.',
-          });
-          getEventLog().setConnectionState({
-            source:SOURCE,scope:'provider',connected:false,
-            message:auth.configured
-              ?'GROHE-anslutningen har brutits.'
-              :'GROHE är inte anslutet.',
-          });
+          // Do not create the shared SQLite database merely to record that
+          // an unconfigured provider has no credentials.
+          if(auth.configured){
+            getEventLog().setIssue({
+              source:SOURCE,scope:'configuration',issueKey:'credentials',
+              active:false,severity:'error',
+              message:'GROHE saknar giltig konfiguration eller inloggning.',
+            });
+            getEventLog().setConnectionState({
+              source:SOURCE,scope:'provider',connected:false,
+              message:'GROHE-anslutningen har brutits.',
+            });
+          }
           return {updated:false,reason:lastError};
         }
         getEventLog().setIssue({
