@@ -70,6 +70,9 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
   let socket = null;
   let stopped = false;
   let retryTimer = null;
+  let connectPromise = null;
+  let priceRefreshPromise = null;
+  let closePromise = null;
   let retryAttempt = 0;
   const historyStore = createTibberHistory({dbPath, legacyHistoryFile: historyFile, now});
   let history = historyStore.getHistory();
@@ -118,7 +121,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
     fs.renameSync(temporary, file);
   }
 
-  async function refreshPrices() {
+  async function refreshPricesNow() {
     if (stopped || !token || !selectedHomeId) return;
     const now = Date.now();
     // Prices normally change once per day. Retry sooner only if tomorrow's
@@ -141,6 +144,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
           }
         }
       }`);
+      if (stopped) return;
       const selectedHome = (data.viewer.homes || []).find(home => home.id === selectedHomeId);
       const info = selectedHome?.currentSubscription?.priceInfo;
       if (!info) throw new Error('No price information was returned for the selected Tibber home. Check that the home has an active electricity subscription.');
@@ -165,13 +169,22 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
       priceFetchedAt = Date.now();
       savePrices();
     } catch (error) {
+      if (stopped) return;
       prices = { ...prices, error: error.message };
       // Do not mark a failed attempt as successful; retry in one hour.
       priceFetchedAt = 0;
     }
   }
 
+  function refreshPrices() {
+    if (stopped) return Promise.resolve();
+    if (priceRefreshPromise) return priceRefreshPromise;
+    priceRefreshPromise = refreshPricesNow().finally(() => { priceRefreshPromise = null; });
+    return priceRefreshPromise;
+  }
+
   function storeSample(sample) {
+    if (stopped) return;
     try {
       const result = historyStore.recordSample(sample, {systemId: selectedHomeId || homeId || ''});
       history = historyStore.getHistory();
@@ -199,7 +212,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
     return body.data;
   }
 
-  async function connect() {
+  async function connectNow() {
     if (stopped || !token) return;
     update({ status: 'connecting', message: 'Connecting to Tibber.' });
     try {
@@ -213,6 +226,7 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
           }
         }
       }`);
+      if (stopped) return;
       const homes = data.viewer.homes || [];
       const eligible = homes.filter(home => home.features?.realTimeConsumptionEnabled);
       const selected = homeId
@@ -240,6 +254,13 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
     }
   }
 
+  function connect() {
+    if (stopped) return Promise.resolve();
+    if (connectPromise) return connectPromise;
+    connectPromise = connectNow().finally(() => { connectPromise = null; });
+    return connectPromise;
+  }
+
   function openSocket(url, home) {
     socket = new WebSocket(url, 'graphql-transport-ws', {
       headers: { 'User-Agent': USER_AGENT },
@@ -248,9 +269,11 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
     });
     let acknowledged = false;
     socket.on('open', () => {
+      if (stopped) { socket.close(); return; }
       socket.send(JSON.stringify({ type: 'connection_init', payload: { token } }));
     });
     socket.on('message', raw => {
+      if (stopped) return;
       let message;
       try { message = JSON.parse(raw.toString()); } catch { return; }
       if (message.type === 'connection_ack') {
@@ -343,14 +366,28 @@ export function createTibberMonitor({ token = process.env.TIBBER_TOKEN, homeId =
       return { ...prices, stale: !prices.fetchedAt || Date.now() - Date.parse(prices.fetchedAt) > 26 * 60 * 60 * 1000 };
     },
     close() {
+      if (closePromise) return closePromise;
       stopped = true;
       if (priceTimer) clearInterval(priceTimer);
       priceTimer = null;
       if (retryTimer) clearTimeout(retryTimer);
       retryTimer = null;
-      if (socket) socket.close(1000, 'Overwatch server stopping');
-      socket = null;
-      historyStore.close();
+      closePromise = (async () => {
+        await Promise.all([connectPromise, priceRefreshPromise].filter(Boolean).map(promise => promise.catch(() => {})));
+        const activeSocket = socket;
+        if (activeSocket && activeSocket.readyState !== WebSocket.CLOSED) {
+          await new Promise(resolve => {
+            const timeout = setTimeout(resolve, 2000);
+            activeSocket.once('close', () => { clearTimeout(timeout); resolve(); });
+            try { activeSocket.close(1000, 'Overwatch server stopping'); }
+            catch { clearTimeout(timeout); resolve(); }
+          });
+        }
+        if (socket === activeSocket) socket = null;
+        historyStore.close();
+        listeners.clear();
+      })();
+      return closePromise;
     },
   };
 }
