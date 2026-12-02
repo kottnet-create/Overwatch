@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {createMeasurementStore} from './measurement-store.mjs';
+import {createEventLog} from './event-log.mjs';
 
 const SOURCE='Tapo';
 const RETENTION_DAYS=30;
@@ -42,14 +43,24 @@ export function createTapoMonitor({
     :path.join(root,'data','overwatch.sqlite'),
   now=()=>Date.now(),
   deviceFactory,
+  eventLog,
 }={}){
   let store=null;
   let refreshing=null;
+  let closed=false;
+  let closing=null;
+  let eventLogInstance=eventLog||null;
+  const ownsEventLog=!eventLog;
   let lastSuccessAt=null;
   let lastError=null;
   const states=new Map(DEVICES.map(device=>[device.id,{
     ...device,connected:false,deviceOn:null,overheated:null,lastSuccessAt:null,lastError:null,
   }]));
+
+  function getEventLog(){
+    if(!eventLogInstance)eventLogInstance=createEventLog({dbPath,now});
+    return eventLogInstance;
+  }
 
   function getStore(){
     if(!store)store=createMeasurementStore({dbPath,now,retentionDays:RETENTION_DAYS});
@@ -65,15 +76,18 @@ export function createTapoMonitor({
   }
 
   async function refresh(){
+    if(closed)throw new Error('Tapo monitor is closed.');
     if(refreshing)return refreshing;
     refreshing=(async()=>{
       if(!username||!password){
         lastError='TAPO_USERNAME and TAPO_PASSWORD are not configured in the private .env file.';
+        // Avoid creating the shared SQLite database for an unconfigured provider.
         for(const device of states.values()){
           device.connected=false;device.lastError='Tapo credentials are not configured.';
         }
         return {updated:false,reason:lastError};
       }
+      getEventLog().setIssue({source:SOURCE,scope:'configuration',issueKey:'missing_credentials',active:false});
       let successes=0;
       const receivedAt=new Date(now()).toISOString();
       for(const definition of DEVICES){
@@ -90,6 +104,7 @@ export function createTapoMonitor({
             });
           }
           state.connected=true;
+          getEventLog().setConnectionState({source:SOURCE,scope:definition.id,connected:true,message:`${definition.name} har återanslutit.`});
           state.deviceOn=typeof info?.device_on==='boolean'?info.device_on:
             info?.device_on===1?true:info?.device_on===0?false:null;
           state.overheated=typeof info?.overheated==='boolean'?info.overheated:null;
@@ -101,6 +116,7 @@ export function createTapoMonitor({
         }catch(error){
           state.connected=false;
           state.lastError=String(error?.message||'Tapo device request failed.').slice(0,240);
+          getEventLog().setConnectionState({source:SOURCE,scope:definition.id,connected:false,message:`${definition.name} är frånkopplad.`,details:{error:state.lastError}});
         }
       }
       if(successes){
@@ -166,6 +182,15 @@ export function createTapoMonitor({
     };
   }
 
-  function close(){if(store){store.close();store=null;}}
+  async function close(){
+    if(closing)return closing;
+    closed=true;
+    closing=(async()=>{
+      if(refreshing){try{await refreshing;}catch{/* Continue closing resources after a failed refresh. */}}
+      if(store){store.close();store=null;}
+      if(ownsEventLog&&eventLogInstance){eventLogInstance.close();eventLogInstance=null;}
+    })();
+    return closing;
+  }
   return {refresh,getStatus,getDevices,getHistory,getSummary,close};
 }
