@@ -1,13 +1,13 @@
 'use strict';
 const M=ObservatoryModel,C=window.OBSERVATORY_CONFIG||{},$=id=>document.getElementById(id);
-let data=M.demo(),mode='connecting',view='overview',tibberLive=null,tibberHistory=[],tibberPrices=null,refreshEnergyNodePanel=()=>{},groheStatus=null,groheDevices=[],groheHistory=[],groheSummary=null,groheRefreshPromise=null,groheLastRefreshAt=0,tapoStatus=null,tapoDevices=[],tapoHistory=[],tapoSummary=null,tapoRefreshPromise=null,tapoLastRefreshAt=0,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Startar kontroll av myUplink…',nibeRefreshPromise=null,sourceStatuses=[];
+let data=M.demo(),mode='connecting',view='overview',eventLogRows=[],eventLogLoading=false,eventLogError='',tibberLive=null,tibberHistory=[],tibberPrices=null,refreshEnergyNodePanel=()=>{},groheStatus=null,groheDevices=[],groheHistory=[],groheSummary=null,groheRefreshPromise=null,groheLastRefreshAt=0,tapoStatus=null,tapoDevices=[],tapoHistory=[],tapoSummary=null,tapoRefreshPromise=null,tapoLastRefreshAt=0,nibePoints=[],nibePointUpdated=null,nibeHistoryRows=[],nibeLoadState='loading',nibeLoadMessage='Startar kontroll av myUplink…',nibeRefreshPromise=null,sourceStatuses=[];
 const text=(id,value)=>$(id).textContent=value;
 const formatTime=at=>new Date(at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const value=(n,unit='W')=>Number.isFinite(n)?(unit==='W'?(n/1000).toFixed(2):unit==='%'?Math.round(n):n.toFixed(1)):'—';
 const unitLabel=unit=>unit==='W'?'kW':unit;
 const powerDisplay=n=>Number.isFinite(n)?(Math.abs(n)<1000?Math.round(n)+' W':(n/1000).toFixed(2)+' kW'):'—';
 function message(s){text('message',s);}
-function show(next){view=['overview','thermal','history','connections','grohe','tapo','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Hemma, i överblick.',thermal:'Värmen, under kontroll.',history:'Historik ger perspektiv.',connections:'Dina anslutna system.',grohe:'Vatten och inomhusklimat.',tapo:'Tapo / Smart Home.',connect:'Anpassa Overwatch.'})[view]);render();if(view==='grohe'){renderGrohePage();refreshGrohe();}if(view==='tapo')refreshTapo();}
+function show(next){view=['overview','thermal','history','connections','grohe','tapo','connect'].includes(next)?next:'overview';document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==view);document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});text('page-title',({overview:C.title||'Hemma, i överblick.',thermal:'Värmen, under kontroll.',history:'Historik ger perspektiv.',connections:'Dina anslutna system.',grohe:'Vatten och inomhusklimat.',tapo:'Tapo / Smart Home.',connect:'Anpassa Overwatch.'})[view]);render();if(view==='grohe'){renderGrohePage();refreshGrohe();}if(view==='tapo')refreshTapo();if(view==='connections'){renderEventLog();refreshEventLog();}}
 function card(label,n,unit,note,kind='') {const el=document.createElement('article');el.className='card energy-card '+kind;const l=document.createElement('div');l.className='label';l.textContent=label;const r=document.createElement('div');r.className='reading';r.textContent=typeof n==='string'?n:unit==='W'?powerDisplay(n):value(n,unit);if(unit!=='W'){const u=document.createElement('small');u.textContent=unitLabel(unit);r.append(u);}const p=document.createElement('p');p.textContent=note;el.append(l,r,p);return el;}
 function subset(hours=24){const to=Date.parse(data.samples.at(-1).at);return data.samples.filter(s=>Date.parse(s.at)>=to-hours*3600000);}
 function chart(id,keys,samples){const el=$(id);el.replaceChildren();const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 230');svg.setAttribute('role','img');svg.setAttribute('aria-label',keys.map(k=>M.metrics[k].label).join(' och ')+' över tid');
@@ -274,6 +274,34 @@ function renderConnectionStatus(){
  const sourceCard=(provider,statusId,detailId)=>{const item=sourceStatuses.find(source=>source.provider===provider),badge=$(statusId),description=$(detailId);if(!badge)return;const quality=item?.dataQuality||'missing',labels={fresh:['AKTUELL','online'],partial:['DELVIS','offline'],stale:['GAMMAL DATA','offline'],missing:['SAKNAS','offline'],invalid:['OGILTIG','offline']};const [label,cls]=labels[quality]||[item?.usable?'AKTUELL':'OKÄND',item?.usable?'online':'offline'];badge.className='tibber-state '+cls;badge.textContent=label;if(description)description.textContent=item?.detail||item?.lastError||(item?.usable?'Verifierad status mottagen.':'Ingen verifierad status tillgänglig.');};
  const groheBadge=$('connection-grohe-status'),groheDetail=$('connection-grohe-detail');if(groheBadge){const connected=Boolean(groheStatus?.connected);groheBadge.className='tibber-state '+(connected?'online':'offline');groheBadge.textContent=connected?'ANSLUTEN':'SAKNAS';}if(groheDetail)groheDetail.textContent=groheStatus?.lastError||(groheStatus?.connected?`${groheStatus.deviceCount??groheDevices.length} enheter hittade · read-only`:'Ingen verifierad status tillgänglig.');
  sourceCard('Nord Pool (Spotpris.nu)','connection-nordpool-status','connection-nordpool-detail');
+}
+const eventTypeLabels={connection_lost:'Anslutningen bröts',connection_restored:'Anslutningen återställdes',issue_detected:'Problem upptäckt',issue_resolved:'Problem löst'};
+const severityLabels={info:'INFO',warning:'VARNING',error:'FEL',critical:'KRITISKT'};
+function renderEventLog(){
+ const host=$('event-log-list'),status=$('event-log-status');if(!host||!status)return;
+ const source=$('event-log-source')?.value||'',rows=eventLogRows.filter(event=>!source||event.source===source);
+ host.replaceChildren();
+ if(eventLogLoading)status.textContent='Hämtar händelser…';
+ else if(eventLogError)status.textContent='Kunde inte läsa händelseloggen: '+eventLogError;
+ else status.textContent=rows.length+' händelser'+(source?' från '+source:'')+' · senaste först';
+ if(!rows.length){const empty=document.createElement('div');empty.className='event-log-empty';empty.textContent=eventLogLoading?'Hämtar händelsehistorik…':eventLogError?'Händelsehistoriken är tillfälligt otillgänglig.':'Inga registrerade händelser ännu.';host.append(empty);return;}
+ for(const event of rows){
+  const item=document.createElement('article');item.className='event-log-item severity-'+(event.severity||'info');
+  const top=document.createElement('div');top.className='event-log-item-top';
+  const sourceLabel=document.createElement('strong');sourceLabel.textContent=event.source+(event.scope&&event.scope!=='provider'?' · '+event.scope:'');
+  const severity=document.createElement('span');severity.className='event-log-severity';severity.textContent=severityLabels[event.severity]||'INFO';
+  const time=document.createElement('time');time.dateTime=event.occurredAt||'';time.textContent=event.occurredAt?new Date(event.occurredAt).toLocaleString('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Okänd tid';
+  const message=document.createElement('p');message.textContent=event.message||eventTypeLabels[event.eventType]||event.eventType||'Händelse';
+  const type=document.createElement('small');type.textContent=eventTypeLabels[event.eventType]||event.eventType||'Systemhändelse';
+  top.append(sourceLabel,severity);item.append(top,message,type,time);host.append(item);
+ }
+}
+async function refreshEventLog(){
+ const button=$('event-log-refresh');if(eventLogLoading)return;
+ eventLogLoading=true;eventLogError='';if(button)button.disabled=true;renderEventLog();
+ try{const response=await fetch('./api/events?limit=100',{cache:'no-store'});const payload=await response.json().catch(()=>({error:'Ogiltigt svar från servern.'}));if(!response.ok)throw new Error(payload.error||'Servern svarade '+response.status+'.');eventLogRows=Array.isArray(payload.events)?payload.events:[];}
+ catch(error){eventLogError=error.message||'Okänt fel.';}
+ finally{eventLogLoading=false;if(button)button.disabled=false;renderEventLog();}
 }
 async function ptzRequest(path,body={},method='POST'){
  const response=await fetch('./api/cameras/garage/ptz/'+path,{method,headers:{'Content-Type':'application/json'},body:method==='GET'?undefined:JSON.stringify(body),cache:'no-store'});
@@ -652,4 +680,5 @@ function wireEnergySceneNodes(){
  },true);
  $('energy-node-close')?.addEventListener('click',()=>{pinnedKey=null;hoveredKey=null;sync();});
 }
+$('event-log-refresh')?.addEventListener('click',refreshEventLog);$('event-log-source')?.addEventListener('change',renderEventLog);
 wireEnergySceneNodes();show(location.hash.slice(1));refreshTibber();refreshMyUplink();refreshGrohe(true);refreshTapo(true);refreshCameras();setInterval(()=>{if(!document.hidden){render();refreshTibber();refreshMyUplink();refreshGrohe();refreshTapo()}},15000);
