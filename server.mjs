@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readHistory} from './history.mjs';
+import {createEventLog} from './event-log.mjs';
 import {createTibberMonitor} from './tibber.mjs';
 import {createGroheMonitor} from './grohe-monitor.mjs';
 import {createTapoMonitor} from './tapo-monitor.mjs';
@@ -21,7 +22,12 @@ import {getCameraPtzStatus,getCameraPtzDiagnostics,listCameraPresets,moveCamera,
 const root=path.dirname(fileURLToPath(import.meta.url));
 async function readJsonBody(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw new Error('Request body too large.');}if(!raw)return {};const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid request body.');return value;}
 const routes={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.js':'app.js','/model.js':'model.js','/config.js':'config.js','/assets/starter-house.svg':'assets/starter-house.svg'};
-export function createServer({historyFile=path.join(root,'data/history.json'),tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor=createGroheMonitor({root}),tapoMonitor=createTapoMonitor({root}),plejdMonitor=createPlejdMonitor(),autoCollect=false}={}){
+export function createServer({historyFile=path.join(root,'data/history.json'),eventLog:providedEventLog,tibberMonitor=createTibberMonitor(),nordPoolPrices=createNordPoolPrices(),myUplink=createMyUplink({root}),nibeHistory=createNibeHistory({dbPath:process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite')}),groheMonitor:providedGroheMonitor,tapoMonitor:providedTapoMonitor,plejdMonitor=createPlejdMonitor(),autoCollect=false}={}){
+ const dbPath=process.env.OVERWATCH_DB_PATH?path.resolve(root,process.env.OVERWATCH_DB_PATH):path.join(root,'data','overwatch.sqlite');
+ const eventLogInstance=providedEventLog||createEventLog({dbPath});
+ const ownsEventLog=!providedEventLog;
+ const groheMonitor=providedGroheMonitor||createGroheMonitor({root,dbPath,eventLog:eventLogInstance});
+ const tapoMonitor=providedTapoMonitor||createTapoMonitor({root,dbPath,eventLog:eventLogInstance});
  const tibberClients=new Set();
  const publishTibber=status=>{const payload='data: '+JSON.stringify(status)+'\n\n';for(const client of tibberClients){try{client.write(payload);}catch{tibberClients.delete(client);}}};
  const unsubscribeTibber=typeof tibberMonitor.subscribe==='function'?tibberMonitor.subscribe(publishTibber):()=>{};
@@ -143,16 +149,66 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ti
   const file=path.join(root,'public',name);
   try{const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink())return send(404,'Not found.');const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};return send(200,fs.readFileSync(file),types[path.extname(file)]);}catch{return send(404,'Not found.');}
  });
- let collectTimer=null,groheTimer=null,tapoTimer=null,retentionTimer=null,collecting=false,collectingGrohe=false,collectingTapo=false;
- const collectNibe=async()=>{if(collecting)return;collecting=true;try{const payload=await myUplink.fetchPointData();nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}finally{collecting=false;}};
- const collectGrohe=async()=>{if(collectingGrohe)return;collectingGrohe=true;try{await groheMonitor.refresh();}catch(error){console.error('GROHE history collection failed:',error.message);}finally{collectingGrohe=false;}};
-  const collectTapo=async()=>{if(collectingTapo)return;collectingTapo=true;try{await tapoMonitor.refresh();}catch(error){console.error('Tapo history collection failed:',error.message);}finally{collectingTapo=false;}};
+ let collectTimer=null,groheTimer=null,tapoTimer=null,retentionTimer=null;
+ let collectNibePromise=null,collectGrohePromise=null,collectTapoPromise=null;
+ let shutdownPromise=null,shutdownStarted=false;
+ const collectNibe=()=>{
+  if(shutdownStarted)return Promise.resolve();
+  if(collectNibePromise)return collectNibePromise;
+  collectNibePromise=(async()=>{try{const payload=await myUplink.fetchPointData();if(!shutdownStarted)nibeHistory.record(payload);}catch(error){console.error('NIBE history collection failed:',error.message);}})().finally(()=>{collectNibePromise=null;});
+  return collectNibePromise;
+ };
+ const collectGrohe=()=>{
+  if(shutdownStarted)return Promise.resolve();
+  if(collectGrohePromise)return collectGrohePromise;
+  collectGrohePromise=(async()=>{try{await groheMonitor.refresh();}catch(error){console.error('GROHE history collection failed:',error.message);}})().finally(()=>{collectGrohePromise=null;});
+  return collectGrohePromise;
+ };
+ const collectTapo=()=>{
+  if(shutdownStarted)return Promise.resolve();
+  if(collectTapoPromise)return collectTapoPromise;
+  collectTapoPromise=(async()=>{try{await tapoMonitor.refresh();}catch(error){console.error('Tapo history collection failed:',error.message);}})().finally(()=>{collectTapoPromise=null;});
+  return collectTapoPromise;
+ };
  // Retention cleanup runs independently of provider polling, including during outages.
- retentionTimer=setInterval(()=>{try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
+ retentionTimer=setInterval(()=>{if(shutdownStarted)return;try{nibeHistory.prune();}catch(error){console.error('NIBE history retention cleanup failed:',error.message);}},60*60*1000);
  retentionTimer.unref?.();
  if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();collectGrohe();groheTimer=setInterval(collectGrohe,5*60*1000);groheTimer.unref?.();collectTapo();tapoTimer=setInterval(collectTapo,60*1000);tapoTimer.unref?.();}
  server.on('listening',()=>{plejdMonitor.start?.();});
- server.on('close',()=>{plejdMonitor.close?.();unsubscribeTibber();for(const client of tibberClients)client.end();tibberClients.clear();if(collectTimer)clearInterval(collectTimer);if(groheTimer)clearInterval(groheTimer);if(tapoTimer)clearInterval(tapoTimer);if(retentionTimer)clearInterval(retentionTimer);tibberMonitor.close();myUplink.close();nibeHistory.close();groheMonitor.close();tapoMonitor.close();});
+ async function shutdown(){
+  if(shutdownPromise)return shutdownPromise;
+  shutdownStarted=true;
+  shutdownPromise=(async()=>{
+   if(collectTimer)clearInterval(collectTimer);
+   if(groheTimer)clearInterval(groheTimer);
+   if(tapoTimer)clearInterval(tapoTimer);
+   if(retentionTimer)clearInterval(retentionTimer);
+   collectTimer=groheTimer=tapoTimer=retentionTimer=null;
+
+   unsubscribeTibber();
+   for(const client of tibberClients){try{client.end();}catch{}}
+   tibberClients.clear();
+
+   // Stop accepting requests and let active HTTP requests finish before closing their resources.
+   if(server.listening){
+    await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+   }
+
+   await Promise.all([collectNibePromise,collectGrohePromise,collectTapoPromise].filter(Boolean).map(promise=>promise.catch(()=>{})));
+   await plejdMonitor.close?.();
+   await tibberMonitor.close?.();
+   await myUplink.close?.();
+   await nibeHistory.close?.();
+   await groheMonitor.close?.();
+   await tapoMonitor.close?.();
+
+   // The shared EventLog is the final resource to close, and only its owner closes it.
+   if(ownsEventLog)eventLogInstance.close();
+  })();
+  return shutdownPromise;
+ }
+ server.shutdown=shutdown;
+ server.on('close',()=>{if(!shutdownStarted)shutdown().catch(error=>console.error('Overwatch shutdown failed:',error));});
  return server;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
