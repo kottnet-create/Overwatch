@@ -184,7 +184,7 @@ export function createServer({historyFile=path.join(root,'data/history.json'),ev
  retentionTimer.unref?.();
  if(autoCollect){collectNibe();collectTimer=setInterval(collectNibe,5*60*1000);collectTimer.unref?.();collectGrohe();groheTimer=setInterval(collectGrohe,5*60*1000);groheTimer.unref?.();collectTapo();tapoTimer=setInterval(collectTapo,60*1000);tapoTimer.unref?.();}
  server.on('listening',()=>{if(!shutdownStarted)plejdMonitor.start?.();});
- async function shutdown(){
+ function shutdown(){
   if(shutdownPromise)return shutdownPromise;
   shutdownStarted=true;
   shutdownPromise=(async()=>{
