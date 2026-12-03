@@ -596,3 +596,61 @@ Verification limitation: the screenshot did not contain a clear measurement gap,
 
 Detailed handoff: [Tapo history chart gap handling — 2026-12-02](handoffs/2026-12-02-tapo-chart-gap-handling.md).
 
+## WireGuard remote read-only view and mobile layout — 2026-12-03
+
+Branch: `feature/dashboard-energy-overview`. The user confirmed that the remote view opens successfully on the Samsung S23 over cellular with WireGuard enabled. No changes were made to `main`.
+
+### Network and security architecture
+
+- UniFi UCG Ultra provides the WireGuard VPN.
+- WireGuard client address used by the phone: `192.168.2.2`.
+- Overwatch Windows host LAN address confirmed during setup: `192.168.1.218`.
+- Main Overwatch server remains bound to `127.0.0.1:8780`.
+- Separate read-only proxy listens on `192.168.1.218:8781` and forwards to the loopback server.
+- Proxy permits only source address `192.168.2.2` and an explicit allowlist of remote-view routes/API. It does not expose camera routes, WebSockets, PTZ, write endpoints or general API access.
+- Remote page: `http://192.168.1.218:8781/remote`.
+- No Overwatch WAN port forwarding or new permanent Windows/UniFi firewall rules were created.
+- NordVPN/Meshnet is separate and is not required for this WireGuard path.
+- Main server and proxy were started manually in separate PowerShell windows. Combining startup/shutdown with `npm.cmd start` (including go2rtc) was explicitly deferred; do not implement until the user asks.
+
+### Remote-view implementation
+
+Files added/changed for the remote view:
+- `server.mjs`: read-only `GET /api/remote/overview` aggregation and remote static routes.
+- `wireguard-proxy.mjs`: source-IP-restricted allowlist proxy.
+- `public/remote.html`, `public/remote.js`, `public/remote.css`: remote UI.
+- `test/remote-view.test.mjs`, `test/wireguard-proxy.test.mjs`: focused tests.
+
+The remote overview reads existing cached/local data only; it must not refresh providers or issue device commands. The response exposes sanitized values and provider states, not credentials or private device identifiers.
+
+### Mobile remote-view refresh — 2026-12-03
+
+The user installed the first mobile layout refresh and confirmed: “Nu ser det bättre ut”.
+
+The updated UI provides:
+- Dark theme with orange accents and responsive mobile layout.
+- Current Tibber power.
+- Nord Pool/Tibber price display converted from SEK/kWh to öre/kWh, with a price chart and high/low markers when series data is available.
+- NIBE measurement grid.
+- GROHE water readings and up to seven days of water-use history.
+- Tapo plug connection/on-off state and current power.
+- Provider connection summary.
+
+Data limitations are intentionally visible:
+- Current remote API does not provide dedicated solar-generation, battery state, or grid import/export values; do not display fabricated values.
+- The NIBE section currently renders individual allowed measurements as separate rows. The user has identified repeated-looking NIBE labels/rows and will provide a screenshot. Next task is to redesign/group the NIBE heat section based on that screenshot and the actual parameter names/units; do not guess the intended grouping before reviewing it.
+
+### Verification
+
+- Earlier full test run after remote-view/proxy hardening: 105 tests passed, 0 failed.
+- Syntax checks for `server.mjs`, `wireguard-proxy.mjs` and `public/remote.js` completed without errors.
+- Direct local `/remote` route returned HTTP 200 after restarting the main server.
+- User confirmed successful phone access to `/remote` through the proxy over WireGuard.
+- User subsequently confirmed the updated mobile layout looks better. No separate automated test run for the latest visual-only HTML/CSS/JS refresh has been recorded.
+
+### Current Git state and next step
+
+- Active branch: `feature/dashboard-energy-overview`.
+- At the last local status check, remote-view files and documentation artifacts were uncommitted/untracked. No commit was made.
+- `main` remains untouched.
+- Next step: inspect the user's NIBE screenshot, map the displayed labels to actual NIBE parameters, and redesign the remote NIBE section to avoid redundant-looking rows while preserving meaningful measurements and units.
