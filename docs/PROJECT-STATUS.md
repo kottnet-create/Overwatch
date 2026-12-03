@@ -654,3 +654,34 @@ Data limitations are intentionally visible:
 - At the last local status check, remote-view files and documentation artifacts were uncommitted/untracked. No commit was made.
 - `main` remains untouched.
 - Next step: inspect the user's NIBE screenshot, map the displayed labels to actual NIBE parameters, and redesign the remote NIBE section to avoid redundant-looking rows while preserving meaningful measurements and units.
+
+
+## Mobile remote-view two-tab layout and debugging — 2026-12-03
+
+Detailed handoff: [Mobile remote-view handoff — 2026-12-03](handoffs/2026-12-03-mobile-remote-view-handoff.md).
+
+Implemented in the user's local working tree on `feature/dashboard-energy-overview`:
+- Two tabs: **Översikt** and **Fjärrvy**.
+- Översikt uses the house scene and four verified callouts only: Tibber power, BT50 room temperature, water used today and current Nord Pool SE3 price.
+- The page explicitly does not display solar production, battery level or charger status because those values are not currently supplied by the sanitized remote API.
+- Fjärrvy contains the detailed energy, price, water, NIBE, GROHE, Tapo, provider and event sections.
+- Both tabs use the same read-only `GET /api/remote/overview`; switching tabs does not refetch data.
+- Proxy remains restricted to WireGuard source `192.168.2.2`, the dedicated remote page/API and the exact house image path. Legacy APIs, camera/PTZ routes and WebSockets remain blocked.
+- Event log is limited to ten sanitized events; internal details, scope and IDs are omitted.
+
+### User-reported verification
+
+- Syntax checks passed for `public/remote.js`, `server.mjs` and `wireguard-proxy.mjs`.
+- Focused remote-view/proxy tests: 6 passed, 0 failed.
+- `git diff --check` passed. Git emitted only an LF-to-CRLF working-copy warning for `server.mjs`.
+- No local code commit was made. Existing local changes and untracked files must be preserved; do not reset, clean or stash. `main` remains untouched.
+
+### Outstanding browser issues — not yet fixed
+
+**House image:** user reports that the house image does not appear in Översikt. A direct local request to `http://127.0.0.1:8780/assets/overwatch-house-scene.webp` returned HTTP 200, Content-Type `image/webp`, 274080 bytes; the local file exists with the same size. The main server's local image route therefore works. Next check the HTML image reference, CSS visibility/layout and the exact image request through the WireGuard proxy. Keep the proxy's exact-path allowlist; do not broaden asset access.
+
+**NIBE:** user reports that only current compressor frequency appears. A direct local `GET /api/remote/overview` showed a long `nibe` array consisting entirely of historical rows with `parameterId: "41778"`; no BT50, BT1, BT6, BT10 or BT11 records were present in that response. Do not assume a frontend-only issue or invent missing values. Inspect the NIBE query/selection in `server.mjs`, SQLite schema and stored parameter IDs, and mapping to value/unit/source timestamp. Intended points remain BT50 Rum, BT1 Utomhus, BT6 Varmvatten, compressor 41778, BT10 Köldbärare in and BT11 Köldbärare ut, grouped into three sections with one latest value per parameter.
+
+### Next action
+
+Resume with the read-only PowerShell inspection command supplied in the 2026-12-03 chat. It inspects NIBE mapping/query code, `renderNibe`, image HTML/CSS references and local database file locations. Then diagnose and fix the NIBE data selection and image delivery separately. No firewall, VPN, proxy policy, startup, provider refresh or device-control changes without explicit approval.
