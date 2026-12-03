@@ -46,6 +46,18 @@ A fresh sample can still contain stale values if an adapter supplied them incorr
 
 ## Local display versus remote display
 
-`server.mjs` binds only to `127.0.0.1` and allows only local Host headers. It is intended for the same computer running the dashboard. It deliberately does not expose unauthenticated home readings to your LAN or the internet. A phone, TV or another computer cannot use that loopback address to reach the recorder.
+The main `server.mjs` continues to bind only to `127.0.0.1:8780`. Do not change it to bind to all interfaces just to support another screen.
 
-Deploying on a NAS or allowing other screens to read it requires a separately designed, authenticated network service. Keep the collector private and expose only the minimum read-only data. The video’s installed TV app and restricted access arrangement are outside this starter’s scope.
+A separate WireGuard-only read-only proxy is implemented for the Overwatch remote overview:
+
+- Main application: `127.0.0.1:8780` (loopback only).
+- Proxy listener: `192.168.1.218:8781` on the Windows host.
+- Allowed WireGuard client source: `192.168.2.2`.
+- Remote page: `/remote`; read-only overview API: `/api/remote/overview`.
+- Proxy uses an explicit allowlist for the remote page assets and overview API. It does not expose camera routes, PTZ, WebSockets, write methods or the general application API.
+- The overview endpoint reads existing cached/local data only; it must not refresh providers or control equipment.
+- The user's phone has successfully opened the remote page over cellular with WireGuard active.
+
+Do not expose the main server or proxy to the public internet. No Overwatch WAN port forwarding or permanent firewall broadening was part of this implementation. Keep WireGuard access narrowly scoped. The remote UI is a separate read-only presentation; local dashboard behavior remains unchanged.
+
+The main server and proxy are currently started manually. Coordinated startup/shutdown through `npm.cmd start` (including go2rtc) is a deferred task and must not be implemented until the user asks.
